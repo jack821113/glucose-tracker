@@ -3,32 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#176b62">
+<meta name="theme-color" content="#2059a8">
 <title>每日飯前血糖紀錄</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#19312e;background:#f4f8f7}
-*{box-sizing:border-box}body{margin:0}header{background:#176b62;color:white;padding:22px max(18px,calc((100% - 980px)/2))}
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#172c46;background:#f2f6fc}
+*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(110deg,#173e80,#2368c6);color:white;padding:22px max(18px,calc((100% - 980px)/2))}
 header h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.88;font-size:13px}
-main{max-width:980px;margin:22px auto;padding:0 16px 40px}.panel{background:white;border:1px solid #dce8e5;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #173b3210}
-h2{font-size:17px;margin:0 0 14px}.muted{color:#637875;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.stats{background:#edf5f3;border-radius:12px;padding:14px}.stats strong{display:block;font-size:28px;margin-top:4px}
-label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #cbdad6;border-radius:10px;padding:11px;background:#fff;color:#19312e}
-button{border:0;border-radius:10px;background:#176b62;color:white;padding:11px 16px;font-weight:650;cursor:pointer}button.secondary{background:#e7f0ee;color:#195c54}button.danger{background:#fff0ee;color:#a33d32}button:disabled{opacity:.55;cursor:wait}
+main{max-width:980px;margin:22px auto;padding:0 16px 40px}.panel{background:white;border:1px solid #d7e3f2;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #173d7010}
+h2{font-size:17px;margin:0 0 14px}.muted{color:#536b86;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats{background:#eaf2fe;border-radius:12px;padding:14px}.stats strong{display:block;font-size:28px;margin-top:4px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #c6d6ea;border-radius:10px;padding:11px;background:#fff;color:#172c46}
+button{border:0;border-radius:10px;background:#2059a8;color:white;padding:11px 16px;font-weight:650;cursor:pointer}button.secondary{background:#e4eefc;color:#174b91}button.danger{background:#fff0ee;color:#a33d32}button:disabled{opacity:.55;cursor:wait}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.hidden{display:none!important}
-#preview{max-width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin-top:10px;background:#f2f5f4}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eeeb}th{color:#607570;font-size:12px}
+#preview{max-width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin-top:10px;background:#edf3fa}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e4ecf7}th{color:#506783;font-size:12px}
 .entry-photo{width:52px;height:52px;object-fit:cover;border-radius:8px}.status{font-size:13px;margin-top:10px;white-space:pre-wrap}.ok{color:#16724f}.err{color:#b23b31}
 #chart{width:100%;height:230px}
 .authrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:600px){.grid{grid-template-columns:1fr 1fr}.panel{padding:14px}table{font-size:12px}th,td{padding:8px 4px}.authrow{grid-template-columns:1fr}}
 #meterCanvas{display:block;max-width:100%;max-height:65vh;margin:12px auto;border-radius:8px;touch-action:none;cursor:crosshair}
-#cropGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}#cropGrid>div{background:#edf5f3;padding:8px;border-radius:8px;min-width:0}#cropGrid span{display:block;font-size:12px;margin-bottom:5px}#cropGrid canvas{display:block;width:100%;height:70px;object-fit:contain;background:#eee}
-.candidateRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0}.candidateRow button{padding:7px 9px;font-size:13px}.picked{outline:2px solid #176b62;outline-offset:1px}
+#cropGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}#cropGrid>div{background:#eaf2fe;padding:8px;border-radius:8px;min-width:0}#cropGrid span{display:block;font-size:12px;margin-bottom:5px}#cropGrid canvas{display:block;width:100%;height:70px;object-fit:contain;background:#eee}
+.candidateRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0}.candidateRow button{padding:7px 9px;font-size:13px}.picked{outline:2px solid #2059a8;outline-offset:1px}
 #confirmArea{background:#fff7e3;border:1px solid #ead8a3;border-radius:10px;padding:12px;display:flex;gap:9px;align-items:flex-start;margin-top:12px}#confirmed{width:auto;min-width:18px;height:18px;margin:3px 0}#confirmArea label{margin:0;line-height:1.5}
+.high-glucose{color:#bb1729!important;font-weight:750}
+#glucose.high-glucose{border-color:#bb1729;background:#fff5f6}
+.candidateRow button[data-high="true"]{color:#bb1729;background:#fff1f3}
+.chartLegend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:#536b86;margin:5px 0 12px}
+.legendDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#2059a8}.legendDot.high{background:#bb1729}
+input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:focus-visible{outline:2px solid #2059a8;outline-offset:2px}
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v6</p></header>
+<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v7</p></header>
 <main>
 <section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
 <section class="panel hidden" id="setupPanel">
@@ -55,7 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <section class="panel" id="recordPanel">
 <h2 id="formTitle">新增飯前血糖紀錄</h2>
-<div id="editNotice" class="hidden" style="background:#edf5f3;border:1px solid #cbded8;border-radius:10px;padding:12px;margin-bottom:12px">
+<div id="editNotice" class="hidden" style="background:#eaf2fe;border:1px solid #c5d9f3;border-radius:10px;padding:12px;margin-bottom:12px">
 <strong>正在編輯現有紀錄</strong><p class="muted" id="editOriginal" style="margin:6px 0"></p>
 <div id="existingPhoto" class="hidden" style="display:flex;align-items:center;gap:10px;margin-top:8px">
 <a id="existingPhotoLink" target="_blank" rel="noopener"><img id="existingPhotoImg" class="entry-photo" alt="原始照片"></a>
@@ -66,7 +72,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <div id="photoTools" class="hidden">
 <p class="muted" id="fileName"></p><p class="muted">請確認白框包住整個 LCD 螢幕。若位置不符，直接在照片上拖曳框出螢幕（左上至右下）；原始照片不會被裁切或變更。</p>
 <canvas id="meterCanvas" aria-label="照片及辨識區域"></canvas>
-<div class="muted"><span style="color:#2563eb">■ 日期</span>　<span style="color:#d97706">■ 時間</span>　<span style="color:#15803d">■ 血糖</span></div>
+<div class="muted"><span style="color:#2563eb">■ 日期</span>　<span style="color:#d97706">■ 時間</span>　<span style="color:#7048b2">■ 血糖</span></div>
 <div class="actions"><button id="resetCrop" class="secondary">恢復預設框</button><button id="rotatePhoto" class="secondary">旋轉 90°</button><button id="ocrBtn" class="secondary" disabled>重新辨識</button><button id="fallbackBtn" class="secondary" disabled>一般 OCR 備用</button></div>
 <div id="cropGrid"></div><div id="candidateList"></div>
 </div>
@@ -79,11 +85,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <section class="panel">
 <h2>血糖趨勢</h2><p class="muted">最近 30 筆紀錄；圖表僅供觀察趨勢，不代表診斷。</p>
+<div class="chartLegend"><span><i class="legendDot"></i>126 mg/dL 以下（含）</span><span><i class="legendDot high"></i>高於 126 mg/dL</span></div>
 <canvas id="chart"></canvas>
 </section>
 
 <section class="panel">
-<h2>歷史紀錄</h2>
+<h2>歷史紀錄</h2><p class="muted">血糖數值高於 126 mg/dL 時標記為紅字。</p>
 <div style="overflow-x:auto"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
 <div class="actions"><button class="secondary" id="exportBtn">匯出 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
 </section>
@@ -93,6 +100,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+const GLUCOSE_MARK_LIMIT=126;
+const isHighGlucose=value=>value!==null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>GLUCOSE_MARK_LIMIT;
+function markGlucose(el,value){el.classList.toggle('high-glucose',isHighGlucose(value))}
+function setGlucoseDisplay(id,value){const el=$(id);el.textContent=value;markGlucose(el,value)}
+
 let sb=null, currentUser=null, selectedFile=null, records=[], historyRequest=0, editingRecord=null, editRequest=0;
 // Public browser configuration; never put a Supabase secret or service_role key here.
 const CLOUD_CONFIG=Object.freeze({
@@ -228,10 +240,10 @@ let sourceCanvas=null, screenBox=null, generation=0, busy=false, saving=false, d
 const preset=[.23,.32,.51,.23];
 const relativeRegions={date:[(.255-.23)/.51,(.335-.32)/.23,.185/.51,.049/.23],time:[(.51-.23)/.51,(.332-.32)/.23,.15/.51,.051/.23],glucose:[(.32-.23)/.51,(.38-.32)/.23,.30/.51,.125/.23]};
 const regionNames={date:'日期',time:'時間',glucose:'血糖'};
-const regionColors={date:'#2563eb',time:'#d97706',glucose:'#15803d'};
+const regionColors={date:'#2563eb',time:'#d97706',glucose:'#7048b2'};
 function regionBox(k){const [x,y,w,h]=screenBox,[a,b,c,d]=relativeRegions[k];return [x+a*w,y+b*h,c*w,d*h]}
 function unconfirm(){$('confirmed').checked=false;updateSave()}
-function updateSave(){$('saveBtn').disabled=busy||saving||(!!selectedFile&&!$('confirmed').checked)}
+function updateSave(){markGlucose($('glucose'),$('glucose').value);$('saveBtn').disabled=busy||saving||(!!selectedFile&&!$('confirmed').checked)}
 function renderPreview(){
  if(!sourceCanvas)return;
  const cv=$('meterCanvas'),scale=Math.min(1,720/Math.max(sourceCanvas.width,sourceCanvas.height));
@@ -247,7 +259,7 @@ function canvasPoint(e){const r=$('meterCanvas').getBoundingClientRect();return 
 $('meterCanvas').onpointerdown=e=>{if(!sourceCanvas||busy||saving)return;dragStart=canvasPoint(e);e.target.setPointerCapture(e.pointerId)};
 $('meterCanvas').onpointermove=e=>{if(!dragStart)return;const [x,y]=canvasPoint(e),[a,b]=dragStart;if(Math.abs(x-a)>.03&&Math.abs(y-b)>.03){screenBox=[Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];renderPreview()}};
 $('meterCanvas').onpointerup=e=>{if(!dragStart)return;const [x,y]=canvasPoint(e),[a,b]=dragStart;dragStart=null;
- if(Math.abs(x-a)>.04&&Math.abs(y-b)>.04){screenBox=[Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];renderPreview();unconfirm();$('glucose').value='';$('measuredAt').value='';$('candidateList').replaceChildren();$('cropGrid').replaceChildren();setStatus('ocrStatus','已調整螢幕範圍，請重新辨識。');}
+ if(Math.abs(x-a)>.04&&Math.abs(y-b)>.04){screenBox=[Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];renderPreview();$('glucose').value='';unconfirm();$('measuredAt').value='';$('candidateList').replaceChildren();$('cropGrid').replaceChildren();setStatus('ocrStatus','已調整螢幕範圍，請重新辨識。');}
 };
 $('meterCanvas').onpointercancel=()=>{dragStart=null};
 function resetPhoto(){
@@ -272,7 +284,7 @@ $('photo').addEventListener('change',async e=>{
  }catch(err){if(token===generation){busy=false;setStatus('ocrStatus','無法讀取照片格式。請改用 JPG / PNG / WebP，或清除照片並手動輸入。','err');updateSave()}}
  finally{URL.revokeObjectURL(url)}
 });
-function resetCrop(){if(!sourceCanvas||busy||saving)return;screenBox=sourceCanvas.width/sourceCanvas.height>.85?[.15,.15,.7,.7]:[...preset];renderPreview();unconfirm();$('glucose').value='';$('measuredAt').value='';$('candidateList').replaceChildren();$('cropGrid').replaceChildren();setStatus('ocrStatus','已恢復預設區域，請重新辨識。')}
+function resetCrop(){if(!sourceCanvas||busy||saving)return;screenBox=sourceCanvas.width/sourceCanvas.height>.85?[.15,.15,.7,.7]:[...preset];renderPreview();$('glucose').value='';unconfirm();$('measuredAt').value='';$('candidateList').replaceChildren();$('cropGrid').replaceChildren();setStatus('ocrStatus','已恢復預設區域，請重新辨識。')}
 $('resetCrop').onclick=resetCrop;
 $('rotatePhoto').onclick=()=>{if(!sourceCanvas||busy||saving)return;const c=document.createElement('canvas');c.width=sourceCanvas.height;c.height=sourceCanvas.width;const ctx=c.getContext('2d');ctx.translate(c.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(sourceCanvas,0,0);sourceCanvas=c;resetCrop()};
 let chosen={};
@@ -293,7 +305,7 @@ function displayCandidates(results){
   const good=results[k].filter(x=>x.score>=.70).slice(0,4);
   if(good.length){chosen[k]=good[0].value;for(const [i,r] of good.entries()){
    const b=document.createElement('button');b.type='button';b.className=i===0?'picked':'secondary';
-   b.textContent=formatted(k,r.value);b.onclick=()=>{if(busy||saving)return;chosen[k]=r.value;for(const el of row.querySelectorAll('button'))el.className='secondary';b.className='picked';fillChosen()};row.append(b);
+   b.textContent=formatted(k,r.value);if(k==='glucose')b.dataset.high=String(isHighGlucose(r.value));b.onclick=()=>{if(busy||saving)return;chosen[k]=r.value;for(const el of row.querySelectorAll('button'))el.className='secondary';b.className='picked';fillChosen()};row.append(b);
   }}else{const span=document.createElement('span');span.textContent='未取得可靠候選，請手動填寫';row.append(span)}
   list.append(row);
  }
@@ -310,7 +322,7 @@ function conventionalValue(k,text){
 }
 async function runOCR(fallback){
  if(!sourceCanvas||busy||saving)return;
- const token=++generation;busy=true;unconfirm();$('ocrBtn').disabled=true;$('fallbackBtn').disabled=true;$('candidateList').replaceChildren();$('cropGrid').replaceChildren();$('glucose').value='';$('measuredAt').value='';
+ const token=++generation;busy=true;$('glucose').value='';unconfirm();$('ocrBtn').disabled=true;$('fallbackBtn').disabled=true;$('candidateList').replaceChildren();$('cropGrid').replaceChildren();$('glucose').value='';$('measuredAt').value='';
  let worker=null;
  try{
   const results={};
@@ -350,8 +362,9 @@ window.editRecord=async id=>{
  const request=++editRequest;
  $('formTitle').textContent='編輯飯前血糖紀錄';$('saveBtn').textContent='儲存修改';$('clearBtn').textContent='取消編輯';
  $('editNotice').classList.remove('hidden');
- $('editOriginal').textContent='原紀錄：'+new Date(record.measured_at).toLocaleString('zh-TW',{hour12:false})+' · '+record.glucose_mg_dl+' mg/dL';
- $('glucose').value=record.glucose_mg_dl;$('measuredAt').value=localDateTime(record.measured_at);$('notes').value=record.notes||'';
+ $('editOriginal').textContent='原紀錄：'+new Date(record.measured_at).toLocaleString('zh-TW',{hour12:false})+' · ';
+ const originalValue=document.createElement('strong');originalValue.textContent=record.glucose_mg_dl+' mg/dL';markGlucose(originalValue,record.glucose_mg_dl);$('editOriginal').append(originalValue);
+ $('glucose').value=record.glucose_mg_dl;updateSave();$('measuredAt').value=localDateTime(record.measured_at);$('notes').value=record.notes||'';
  setStatus('ocrStatus','可直接修改欄位，或選擇新照片重新辨識。未上傳新照片就會保留原始照片。');
  if(record.photo_path){
   try{
@@ -428,27 +441,27 @@ async function refresh(){
 async function render(request,user){
  const tbody=$('records');if(!records.length)tbody.innerHTML='<tr><td colspan="5">尚無紀錄</td></tr>';
  else{
- const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong>${r.glucose_mg_dl}</strong> mg/dL</td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
+ const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong class="${isHighGlucose(r.glucose_mg_dl)?'high-glucose':''}">${r.glucose_mg_dl} mg/dL</strong></td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
  if(request!==historyRequest||currentUser?.id!==user)return;
  tbody.innerHTML=rows.join('');
  }
  const month=new Date();const monthRows=records.filter(r=>{const d=new Date(r.measured_at);return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()});
- $('avg').textContent=monthRows.length?(monthRows.reduce((s,r)=>s+r.glucose_mg_dl,0)/monthRows.length).toFixed(1):'—';
- $('latest').textContent=records.length?records[0].glucose_mg_dl:'—';drawChart();
+ setGlucoseDisplay('avg',monthRows.length?(monthRows.reduce((s,r)=>s+Number(r.glucose_mg_dl),0)/monthRows.length).toFixed(1):'—');
+ setGlucoseDisplay('latest',records.length?records[0].glucose_mg_dl:'—');drawChart();
 }
 window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
  if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
 function drawChart(){
  const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
- const arr=[...records].slice(0,30).reverse();if(!arr.length){ctx.fillStyle='#71837f';ctx.font='14px sans-serif';ctx.fillText('新增紀錄後會顯示趨勢圖',12,30);return}
+ const arr=[...records].slice(0,30).reverse();if(!arr.length){ctx.fillStyle='#657993';ctx.font='14px sans-serif';ctx.fillText('新增紀錄後會顯示趨勢圖',12,30);return}
  const vals=arr.map(x=>x.glucose_mg_dl),min=Math.min(40,Math.floor(Math.min(...vals)/10)*10),max=Math.max(160,Math.ceil(Math.max(...vals)/10)*10),left=36,right=10,top=12,bottom=30;
- ctx.strokeStyle='#dce8e5';ctx.fillStyle='#637875';ctx.font='11px sans-serif';
+ ctx.strokeStyle='#d7e3f2';ctx.fillStyle='#536b86';ctx.font='11px sans-serif';
  for(let i=0;i<=4;i++){const y=top+(h-top-bottom)*i/4,v=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(Math.round(v),3,y+4)}
  const x=i=>left+(w-left-right)*(arr.length===1?.5:i/(arr.length-1)),y=v=>top+(h-top-bottom)*(max-v)/(max-min||1);
- ctx.strokeStyle='#176b62';ctx.lineWidth=2;ctx.beginPath();arr.forEach((r,i)=>i?ctx.lineTo(x(i),y(r.glucose_mg_dl)):ctx.moveTo(x(i),y(r.glucose_mg_dl)));ctx.stroke();
- arr.forEach((r,i)=>{ctx.fillStyle='#176b62';ctx.beginPath();ctx.arc(x(i),y(r.glucose_mg_dl),3.5,0,Math.PI*2);ctx.fill()});
- ctx.fillStyle='#637875';ctx.fillText(new Date(arr[0].measured_at).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'}),left,h-7);const last=new Date(arr[arr.length-1].measured_at);const label=last.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'});ctx.fillText(label,Math.max(left,w-right-42),h-7);
+ ctx.strokeStyle='#2059a8';ctx.lineWidth=2;ctx.beginPath();arr.forEach((r,i)=>i?ctx.lineTo(x(i),y(r.glucose_mg_dl)):ctx.moveTo(x(i),y(r.glucose_mg_dl)));ctx.stroke();
+ arr.forEach((r,i)=>{ctx.fillStyle=isHighGlucose(r.glucose_mg_dl)?'#bb1729':'#2059a8';ctx.beginPath();ctx.arc(x(i),y(r.glucose_mg_dl),isHighGlucose(r.glucose_mg_dl)?4.5:3.5,0,Math.PI*2);ctx.fill();if(isHighGlucose(r.glucose_mg_dl)&& (arr.length<=1||(w-left-right)/(arr.length-1)>=35)){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(String(r.glucose_mg_dl),Math.max(left+12,Math.min(w-right-12,x(i))),Math.max(11,y(r.glucose_mg_dl)-9));ctx.textAlign='left';ctx.font='11px sans-serif'}});
+ ctx.fillStyle='#536b86';ctx.fillText(new Date(arr[0].measured_at).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'}),left,h-7);const last=new Date(arr[arr.length-1].measured_at);const label=last.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'});ctx.fillText(label,Math.max(left,w-right-42),h-7);
 }
 window.addEventListener('resize',drawChart);
 $('refreshBtn').onclick=refresh;
