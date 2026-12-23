@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#176b62">
+<title>每日飯前血糖紀錄</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#19312e;background:#f4f8f7}
+*{box-sizing:border-box}body{margin:0}header{background:#176b62;color:white;padding:22px max(18px,calc((100% - 980px)/2))}
+header h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.88;font-size:13px}
+main{max-width:980px;margin:22px auto;padding:0 16px 40px}.panel{background:white;border:1px solid #dce8e5;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #173b3210}
+h2{font-size:17px;margin:0 0 14px}.muted{color:#637875;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats{background:#edf5f3;border-radius:12px;padding:14px}.stats strong{display:block;font-size:28px;margin-top:4px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #cbdad6;border-radius:10px;padding:11px;background:#fff;color:#19312e}
+button{border:0;border-radius:10px;background:#176b62;color:white;padding:11px 16px;font-weight:650;cursor:pointer}button.secondary{background:#e7f0ee;color:#195c54}button.danger{background:#fff0ee;color:#a33d32}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.hidden{display:none!important}
+#preview{max-width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin-top:10px;background:#f2f5f4}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eeeb}th{color:#607570;font-size:12px}
+.entry-photo{width:52px;height:52px;object-fit:cover;border-radius:8px}.status{font-size:13px;margin-top:10px;white-space:pre-wrap}.ok{color:#16724f}.err{color:#b23b31}
+#chart{width:100%;height:230px}
+.authrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.grid{grid-template-columns:1fr 1fr}.panel{padding:14px}table{font-size:12px}th,td{padding:8px 4px}.authrow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>每日飯前血糖紀錄</h1><p>照片辨識・雲端保存・跨裝置查看</p></header>
+<main>
+<section class="panel" id="setupPanel">
+<h2>連接雲端資料庫</h2>
+<p class="muted">第一次使用請先建立 Supabase 專案，依照 ZIP 內的 README 設定網址與公開 anon key。設定只需做一次。</p>
+<label>Supabase Project URL</label><input id="supabaseUrl" placeholder="https://xxxxxxxx.supabase.co">
+<label>Supabase anon / publishable key</label><input id="supabaseKey" placeholder="sb_publishable_... 或 anon key">
+<div class="actions"><button id="connectBtn">連接並載入</button></div><div id="setupStatus" class="status"></div>
+</section>
+
+<section class="panel hidden" id="authPanel">
+<h2>帳號登入</h2><p class="muted">使用同一個帳號即可在手機及電腦查看紀錄。</p>
+<div class="authrow"><div><label>電子郵件</label><input id="email" type="email" autocomplete="email"></div><div><label>密碼</label><input id="password" type="password" autocomplete="current-password"></div></div>
+<div class="actions"><button id="signInBtn">登入</button><button class="secondary" id="signUpBtn">註冊新帳號</button></div><div id="authStatus" class="status"></div>
+</section>
+
+<div id="app" class="hidden">
+<section class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">血糖概況</h2><button class="secondary" id="logoutBtn">登出</button></div>
+<div class="grid" style="margin-top:14px">
+<div class="stats"><span class="muted">本月平均</span><strong id="avg">—</strong><span class="muted">mg/dL</span></div>
+<div class="stats"><span class="muted">最近一次</span><strong id="latest">—</strong><span class="muted">mg/dL</span></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>新增飯前血糖紀錄</h2>
+<label>測量日期及時間</label><input id="measuredAt" type="datetime-local">
+<label>血糖機照片</label><input id="photo" type="file" accept="image/*" capture="environment">
+<img id="preview" class="hidden" alt="血糖機照片預覽">
+<div class="actions"><button id="ocrBtn" class="secondary" disabled>辨識照片數字</button></div>
+<div id="ocrStatus" class="status muted">上傳照片後可開始辨識。辨識結果請務必人工核對。</div>
+<label>飯前血糖（mg/dL）</label><input id="glucose" type="number" min="20" max="800" step="1" placeholder="例如 105">
+<label>備註（選填）</label><textarea id="notes" rows="2" placeholder="例如：起床後、早餐前；如有特殊情況可記錄"></textarea>
+<div class="actions"><button id="saveBtn">儲存紀錄</button><button class="secondary" id="clearBtn">清除</button></div><div id="saveStatus" class="status"></div>
+</section>
+
+<section class="panel">
+<h2>血糖趨勢</h2><p class="muted">最近 30 筆紀錄；圖表僅供觀察趨勢，不代表診斷。</p>
+<canvas id="chart"></canvas>
+</section>
+
+<section class="panel">
+<h2>歷史紀錄</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th></th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
+<div class="actions"><button class="secondary" id="exportBtn">匯出 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
+</section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let sb=null, currentUser=null, selectedFile=null, records=[];
+const cfgKey='glucose_tracker_supabase_config';
+function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
+function localDateTime(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function loadConfig(){try{const c=JSON.parse(localStorage.getItem(cfgKey)||'{}');$('supabaseUrl').value=c.url||'';$('supabaseKey').value=c.key||''}catch{}}
+async function connect(){
+ const url=$('supabaseUrl').value.trim(),key=$('supabaseKey').value.trim();
+ if(!url||!key){setStatus('setupStatus','請輸入 Supabase URL 與 anon/publishable key。','err');return}
+ try{sb=window.supabase.createClient(url,key);localStorage.setItem(cfgKey,JSON.stringify({url,key}));
+ $('setupPanel').classList.add('hidden');$('authPanel').classList.remove('hidden');
+ const {data:{session}}=await sb.auth.getSession();if(session)await onLogin(session.user);
+ }catch(e){setStatus('setupStatus','連線設定失敗：'+e.message,'err')}
+}
+async function auth(mode){
+ setStatus('authStatus','處理中…');
+ const email=$('email').value.trim(),password=$('password').value;
+ if(!email||password.length<8){setStatus('authStatus','請輸入有效 Email，密碼至少 8 個字元。','err');return}
+ const result=mode==='signup'?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+ if(result.error){setStatus('authStatus',result.error.message,'err');return}
+ if(mode==='signup'&&!result.data.session){setStatus('authStatus','註冊成功！請先至信箱完成驗證，再回來登入。','ok');return}
+ if(result.data.user)await onLogin(result.data.user);
+}
+async function onLogin(user){currentUser=user;$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
+async function logout(){await sb.auth.signOut();currentUser=null;$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+$('connectBtn').onclick=connect;$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
+loadConfig();
+$('photo').addEventListener('change',e=>{selectedFile=e.target.files[0]||null;$('ocrBtn').disabled=!selectedFile;if(selectedFile){$('preview').src=URL.createObjectURL(selectedFile);$('preview').classList.remove('hidden');setStatus('ocrStatus','照片已選取。請按「辨識照片數字」。')}else{$('preview').classList.add('hidden')}});
+$('ocrBtn').onclick=async()=>{
+ if(!selectedFile)return;$('ocrBtn').disabled=true;setStatus('ocrStatus','正在辨識照片，請稍候…');
+ try{
+ const result=await Tesseract.recognize(selectedFile,'eng',{logger:m=>{if(m.status==='recognizing text')setStatus('ocrStatus',`辨識中：${Math.round((m.progress||0)*100)}%`) }});
+ const text=result.data.text||'';
+ // Extract plausible glucose readings, including common OCR separators.
+ const candidates=(text.match(/\b\d{2,3}\b/g)||[]).map(Number).filter(n=>n>=40&&n<=500);
+ if(candidates.length===1){$('glucose').value=candidates[0];setStatus('ocrStatus','辨識結果：'+candidates[0]+' mg/dL。請核對照片，確認正確後再儲存。','ok')}
+ else if(candidates.length>1){setStatus('ocrStatus','辨識到多個可能數字：'+candidates.join('、')+'。請對照照片手動填入正確血糖值。')}
+ else{setStatus('ocrStatus','未能可靠辨識數字。請確認照片清晰、螢幕完整，並手動輸入數值。')}
+ }catch(e){setStatus('ocrStatus','辨識失敗：'+e.message+'。請手動輸入數值。','err')}
+ $('ocrBtn').disabled=false;
+};
+$('saveBtn').onclick=saveRecord;
+$('clearBtn').onclick=()=>{selectedFile=null;$('photo').value='';$('preview').classList.add('hidden');$('glucose').value='';$('notes').value='';$('measuredAt').value=localDateTime();setStatus('saveStatus','')};
+async function saveRecord(){
+ const glucose=Number($('glucose').value),measuredAt=$('measuredAt').value;
+ if(!Number.isFinite(glucose)||glucose<20||glucose>800){setStatus('saveStatus','請輸入有效血糖值（20–800 mg/dL）。','err');return}
+ if(!measuredAt){setStatus('saveStatus','請選擇測量日期及時間。','err');return}
+ $('saveBtn').disabled=true;setStatus('saveStatus','正在儲存…');
+ try{
+ let photoPath=null;
+ if(selectedFile){
+ const ext=(selectedFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+ photoPath=`${currentUser.id}/${Date.now()}.${ext}`;
+ const {error:upErr}=await sb.storage.from('glucose-photos').upload(photoPath,selectedFile,{upsert:false,contentType:selectedFile.type||'image/jpeg'});
+ if(upErr)throw upErr;
+ }
+ const {error}=await sb.from('glucose_records').insert({user_id:currentUser.id,measured_at:new Date(measuredAt).toISOString(),glucose_mg_dl:glucose,notes:$('notes').value.trim(),photo_path:photoPath});
+ if(error){if(photoPath)await sb.storage.from('glucose-photos').remove([photoPath]);throw error}
+ setStatus('saveStatus','紀錄已成功儲存。','ok');$('clearBtn').click();await refresh();
+ }catch(e){setStatus('saveStatus','儲存失敗：'+e.message,'err')}
+ $('saveBtn').disabled=false;
+}
+async function photoUrl(path){if(!path)return null;const {data,error}=await sb.storage.from('glucose-photos').createSignedUrl(path,3600);return error?null:data.signedUrl}
+async function refresh(){
+ const {data,error}=await sb.from('glucose_records').select('*').order('measured_at',{ascending:false}).limit(500);
+ if(error){setStatus('saveStatus','讀取紀錄失敗：'+error.message,'err');return}
+ records=data||[];render();
+}
+async function render(){
+ const tbody=$('records');if(!records.length)tbody.innerHTML='<tr><td colspan="5">尚無紀錄</td></tr>';
+ else{
+ const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong>${r.glucose_mg_dl}</strong> mg/dL</td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><button class="danger" onclick="deleteRecord('${r.id}')">刪除</button></td></tr>`}));
+ tbody.innerHTML=rows.join('');
+ }
+ const month=new Date();const monthRows=records.filter(r=>{const d=new Date(r.measured_at);return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()});
+ $('avg').textContent=monthRows.length?(monthRows.reduce((s,r)=>s+r.glucose_mg_dl,0)/monthRows.length).toFixed(1):'—';
+ $('latest').textContent=records.length?records[0].glucose_mg_dl:'—';drawChart();
+}
+window.deleteRecord=async id=>{if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
+ const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
+ if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
+function drawChart(){
+ const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ const arr=[...records].slice(0,30).reverse();if(!arr.length){ctx.fillStyle='#71837f';ctx.font='14px sans-serif';ctx.fillText('新增紀錄後會顯示趨勢圖',12,30);return}
+ const vals=arr.map(x=>x.glucose_mg_dl),min=Math.min(40,Math.floor(Math.min(...vals)/10)*10),max=Math.max(160,Math.ceil(Math.max(...vals)/10)*10),left=36,right=10,top=12,bottom=30;
+ ctx.strokeStyle='#dce8e5';ctx.fillStyle='#637875';ctx.font='11px sans-serif';
+ for(let i=0;i<=4;i++){const y=top+(h-top-bottom)*i/4,v=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(Math.round(v),3,y+4)}
+ const x=i=>left+(w-left-right)*(arr.length===1?.5:i/(arr.length-1)),y=v=>top+(h-top-bottom)*(max-v)/(max-min||1);
+ ctx.strokeStyle='#176b62';ctx.lineWidth=2;ctx.beginPath();arr.forEach((r,i)=>i?ctx.lineTo(x(i),y(r.glucose_mg_dl)):ctx.moveTo(x(i),y(r.glucose_mg_dl)));ctx.stroke();
+ arr.forEach((r,i)=>{ctx.fillStyle='#176b62';ctx.beginPath();ctx.arc(x(i),y(r.glucose_mg_dl),3.5,0,Math.PI*2);ctx.fill()});
+ ctx.fillStyle='#637875';ctx.fillText(new Date(arr[0].measured_at).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'}),left,h-7);const last=new Date(arr[arr.length-1].measured_at);const label=last.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'});ctx.fillText(label,Math.max(left,w-right-42),h-7);
+}
+window.addEventListener('resize',drawChart);
+$('refreshBtn').onclick=refresh;
+$('exportBtn').onclick=()=>{const lines=[['測量時間','飯前血糖(mg/dL)','備註'],...records.map(r=>[new Date(r.measured_at).toLocaleString('sv-SE'),r.glucose_mg_dl,r.notes||''])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='飯前血糖紀錄.csv';a.click();URL.revokeObjectURL(a.href)};
+</script>
+</body></html>
