@@ -28,21 +28,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v4</p></header>
+<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v6</p></header>
 <main>
-<section class="panel hidden" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在載入已儲存的設定及登入狀態。</p></section>
-<section class="panel" id="setupPanel">
-<h2>連接雲端資料庫</h2>
-<p class="muted">第一次使用請輸入 Supabase 專案網址及公開金鑰。此瀏覽器會記住設定，下次自動連線。請勿輸入 service_role 或 secret key。</p>
-<label>Supabase Project URL</label><input id="supabaseUrl" placeholder="https://xxxxxxxx.supabase.co">
-<label>Supabase anon / publishable key</label><input id="supabaseKey" autocomplete="off" placeholder="sb_publishable_... 或 anon key">
-<div class="actions"><button id="connectBtn">連接並載入</button></div><div id="setupStatus" class="status"></div>
+<section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
+<section class="panel hidden" id="setupPanel">
+<h2>雲端連線未完成</h2>
+<p class="muted">專案已預先設定，無須輸入任何連線資訊。請確認網路後再試一次。</p>
+<div id="setupStatus" class="status" role="alert"></div>
+<div class="actions"><button id="connectBtn">重新連線</button></div>
 </section>
 
 <section class="panel hidden" id="authPanel">
 <h2>帳號登入</h2><p class="muted">使用同一個帳號即可在手機及電腦查看紀錄。</p>
 <div class="authrow"><div><label>電子郵件</label><input id="email" type="email" autocomplete="email"></div><div><label>密碼</label><input id="password" type="password" autocomplete="current-password"></div></div>
-<div class="actions"><button id="signInBtn">登入</button><button class="secondary" id="signUpBtn">註冊新帳號</button><button class="secondary" id="changeConfigBtn">變更雲端連線設定</button></div><div id="authStatus" class="status"></div>
+<div class="actions"><button id="signInBtn">登入</button><button class="secondary" id="signUpBtn">註冊新帳號</button></div><div id="authStatus" class="status"></div>
 </section>
 
 <div id="app" class="hidden">
@@ -54,8 +53,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 </div>
 </section>
 
-<section class="panel">
-<h2>新增飯前血糖紀錄</h2>
+<section class="panel" id="recordPanel">
+<h2 id="formTitle">新增飯前血糖紀錄</h2>
+<div id="editNotice" class="hidden" style="background:#edf5f3;border:1px solid #cbded8;border-radius:10px;padding:12px;margin-bottom:12px">
+<strong>正在編輯現有紀錄</strong><p class="muted" id="editOriginal" style="margin:6px 0"></p>
+<div id="existingPhoto" class="hidden" style="display:flex;align-items:center;gap:10px;margin-top:8px">
+<a id="existingPhotoLink" target="_blank" rel="noopener"><img id="existingPhotoImg" class="entry-photo" alt="原始照片"></a>
+<span class="muted">原始照片會保留，除非選擇新照片並成功儲存。</span></div>
+</div>
 <label>測量日期及時間</label><input id="measuredAt" type="datetime-local">
 <label for="photo">血糖機照片（選擇相簿或拍照）</label><input id="photo" type="file" accept="image/*">
 <div id="photoTools" class="hidden">
@@ -79,7 +84,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 
 <section class="panel">
 <h2>歷史紀錄</h2>
-<div style="overflow-x:auto"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th></th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
 <div class="actions"><button class="secondary" id="exportBtn">匯出 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
 </section>
 </div>
@@ -88,21 +93,17 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null, currentUser=null, selectedFile=null, records=[], historyRequest=0;
-const cfgKey='glucose_tracker_supabase_config';
+let sb=null, currentUser=null, selectedFile=null, records=[], historyRequest=0, editingRecord=null, editRequest=0;
+// Public browser configuration; never put a Supabase secret or service_role key here.
+const CLOUD_CONFIG=Object.freeze({
+ url:'https://lsocmmeavgxqgbmlrpva.supabase.co',
+ key:'sb_publishable_sTs1eMH53-Vs03SL3TXAkg_YVQNwQ_e'
+});
 function setStatus(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status '+kind}
 function formatError(e){return [e?.message,e?.code&&('代碼：'+e.code),e?.details,e?.hint].filter(Boolean).join(' / ')||String(e)}
-function localDateTime(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function localDateTime(value){const d=value?new Date(value):new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let connecting=false;
-function loadConfig(){
- try{
-  const c=JSON.parse(localStorage.getItem(cfgKey)||'{}');
-  $('supabaseUrl').value=typeof c.url==='string'?c.url:'';
-  $('supabaseKey').value=typeof c.key==='string'?c.key:'';
-  return !!($('supabaseUrl').value&&$('supabaseKey').value);
- }catch{return false}
-}
 function showConnection(view){
  $('connectingPanel').classList.toggle('hidden',view!=='loading');
  $('setupPanel').classList.toggle('hidden',view!=='setup');
@@ -119,7 +120,7 @@ function isPrivateKey(key){
 }
 async function connect(automatic=false){
  if(connecting)return;
- let url=$('supabaseUrl').value.trim(),key=$('supabaseKey').value.trim();
+ let {url,key}=CLOUD_CONFIG;
  if(!url||!key){showConnection('setup');setStatus('setupStatus','請輸入 Supabase URL 與 anon/publishable key。','err');return}
  connecting=true;$('connectBtn').disabled=true;showConnection('loading');
  try{
@@ -130,26 +131,14 @@ async function connect(automatic=false){
   sb=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true}});
   const {data,error}=await sb.auth.getSession();
   if(error)throw error;
-  let saved=true;
-  try{localStorage.setItem(cfgKey,JSON.stringify({url,key}))}catch{saved=false}
-  $('supabaseUrl').value=url;
   $('connectingPanel').classList.add('hidden');
   $('setupPanel').classList.add('hidden');
-  if(data?.session?.user){await onLogin(data.session.user);if(!saved)setStatus('saveStatus','此瀏覽器不允許保存連線設定，下次可能需要重新輸入。','err')}
-  else{showConnection('auth');setStatus('authStatus',saved?'':'此瀏覽器不允許保存連線設定，下次可能需要重新輸入。',saved?'':'err')}
+  if(data?.session?.user){await onLogin(data.session.user)}
+  else{showConnection('auth');setStatus('authStatus','')}
  }catch(e){
   sb=null;currentUser=null;historyRequest++;records=[];
-  showConnection('setup');setStatus('setupStatus',(automatic?'自動連線未完成，請確認設定後重試：':'連線設定失敗：')+formatError(e),'err')
+  showConnection('setup');setStatus('setupStatus',(automatic?'自動連線未完成，請重新連線：':'連線設定失敗：')+formatError(e),'err')
  }finally{connecting=false;$('connectBtn').disabled=false}
-}
-async function changeConfig(){
- if(connecting||currentUser)return;
- if(sb){try{await sb.auth.signOut({scope:'local'})}catch{}}
- sb=null;
- try{localStorage.removeItem(cfgKey)}catch{}
- $('supabaseUrl').value='';$('supabaseKey').value='';$('password').value='';
- setStatus('setupStatus','請輸入新的雲端連線設定。');
- showConnection('setup');
 }
 async function auth(mode){
  setStatus('authStatus','處理中…');
@@ -161,8 +150,8 @@ async function auth(mode){
  if(result.data.user){$('password').value='';await onLogin(result.data.user);}
 }
 async function onLogin(user){currentUser=user;$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
-async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetPhoto();$('notes').value='';$('password').value='';currentUser=null;historyRequest++;records=[];$('records').innerHTML='<tr><td colspan=5>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
-$('connectBtn').onclick=()=>connect(false);$('changeConfigBtn').onclick=changeConfig;$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
+async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;historyRequest++;records=[];$('records').innerHTML='<tr><td colspan=5>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+$('connectBtn').onclick=()=>connect(false);$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
 // Tyson Bio LCD: match seven segments by darkness relative to the interior.
 const DIGITS=['1110111','0010010','1011101','1011011','0111010','1101011','1101111','1010010','1111111','1111011'];
 // Order: top, upper-left, upper-right, middle, lower-left, lower-right, bottom.
@@ -291,7 +280,7 @@ function formatted(k,v){if(k==='glucose')return v+' mg/dL';if(k==='date')return 
 function fillChosen(){
  if(chosen.glucose)$('glucose').value=chosen.glucose;
  if(chosen.date&&chosen.time){
-  const y=new Date().getFullYear(),m=+chosen.date.slice(0,2),d=+chosen.date.slice(2),last=new Date(y,m,0).getDate();
+  const y=editingRecord?new Date(editingRecord.measured_at).getFullYear():new Date().getFullYear(),m=+chosen.date.slice(0,2),d=+chosen.date.slice(2),last=new Date(y,m,0).getDate();
   $('measuredAt').value=d<=last?y+'-'+chosen.date.slice(0,2)+'-'+chosen.date.slice(2)+'T'+formatted('time',chosen.time):'';
  }
  unconfirm();
@@ -338,7 +327,7 @@ async function runOCR(fallback){
   }
   if(token!==generation)return;
   displayCandidates(results);
-  setStatus('ocrStatus','已填入首選候選值（不是已確認的測量結果）。若有誤請選擇其他候選或直接修改欄位；日期預設今年，時間以 24 小時制確認。','ok');
+  setStatus('ocrStatus','已填入首選候選值（不是已確認的測量結果）。若有誤請選擇其他候選或直接修改欄位；新紀錄預設今年，編輯時沿用原紀錄年份；請以 24 小時制確認。','ok');
  }catch(e){if(token===generation)setStatus('ocrStatus','辨識失敗：'+e.message+'。可手動填入數值與時間。','err')}
  finally{if(worker)try{await worker.terminate()}catch{}if(token===generation){busy=false;$('ocrBtn').disabled=!sourceCanvas;$('fallbackBtn').disabled=!sourceCanvas;updateSave()}}
 }
@@ -346,27 +335,86 @@ $('ocrBtn').onclick=()=>runOCR(false);$('fallbackBtn').onclick=()=>runOCR(true);
 $('confirmed').onchange=updateSave;
 $('glucose').oninput=unconfirm;$('measuredAt').oninput=unconfirm;
 
+function resetRecordForm(){
+ editingRecord=null;editRequest++;resetPhoto();$('notes').value='';
+ $('formTitle').textContent='新增飯前血糖紀錄';$('saveBtn').textContent='儲存紀錄';$('clearBtn').textContent='清除';
+ $('editNotice').classList.add('hidden');$('existingPhoto').classList.add('hidden');
+ $('existingPhotoImg').removeAttribute('src');$('existingPhotoLink').removeAttribute('href');
+}
+window.editRecord=async id=>{
+ if(saving||!currentUser)return;
+ const record=records.find(r=>r.id===id&&r.user_id===currentUser.id);if(!record)return;
+ if(editingRecord?.id===id){$('recordPanel').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if((editingRecord||selectedFile||$('glucose').value||$('notes').value)&&!confirm('切換紀錄會放棄目前尚未儲存的內容，是否繼續？'))return;
+ resetRecordForm();editingRecord={...record};
+ const request=++editRequest;
+ $('formTitle').textContent='編輯飯前血糖紀錄';$('saveBtn').textContent='儲存修改';$('clearBtn').textContent='取消編輯';
+ $('editNotice').classList.remove('hidden');
+ $('editOriginal').textContent='原紀錄：'+new Date(record.measured_at).toLocaleString('zh-TW',{hour12:false})+' · '+record.glucose_mg_dl+' mg/dL';
+ $('glucose').value=record.glucose_mg_dl;$('measuredAt').value=localDateTime(record.measured_at);$('notes').value=record.notes||'';
+ setStatus('ocrStatus','可直接修改欄位，或選擇新照片重新辨識。未上傳新照片就會保留原始照片。');
+ if(record.photo_path){
+  try{
+   const url=await photoUrl(record.photo_path);
+   if(request===editRequest&&editingRecord?.id===id&&url){
+    $('existingPhotoImg').src=url;$('existingPhotoLink').href=url;$('existingPhoto').classList.remove('hidden');
+   }
+  }catch{}
+ }
+ if(request===editRequest){setStatus('saveStatus','');$('recordPanel').scrollIntoView({behavior:'smooth',block:'start'})}
+};
 $('saveBtn').onclick=saveRecord;
-$('clearBtn').onclick=()=>{if(saving)return;resetPhoto();$('notes').value='';setStatus('saveStatus','')};
+$('clearBtn').onclick=()=>{if(saving)return;resetRecordForm();setStatus('saveStatus','')};
 async function saveRecord(){
  if(busy||saving||!currentUser)return;
  if(selectedFile&&!$('confirmed').checked){setStatus('saveStatus','請先核對照片並勾選確認。','err');return}
  const glucose=Number($('glucose').value),measuredAt=$('measuredAt').value;
  if(!Number.isInteger(glucose)||glucose<20||glucose>800){setStatus('saveStatus','請輸入有效血糖值（20–800 mg/dL）。','err');return}
- if(!measuredAt){setStatus('saveStatus','請選擇測量日期及時間。','err');return}
- saving=true;updateSave();$('glucose').disabled=true;$('measuredAt').disabled=true;$('notes').disabled=true;$('confirmed').disabled=true;$('photo').disabled=true;$('clearBtn').disabled=true;$('logoutBtn').disabled=true;setStatus('saveStatus','正在儲存…');
+ if(!measuredAt||!Number.isFinite(new Date(measuredAt).getTime())){setStatus('saveStatus','請選擇有效的測量日期及時間。','err');return}
+ const original=editingRecord,owner=currentUser.id;
+ if(original&&original.user_id!==owner)return;
+ const payload={measured_at:original&&measuredAt===localDateTime(original.measured_at)?original.measured_at:new Date(measuredAt).toISOString(),glucose_mg_dl:glucose,notes:$('notes').value.trim()};
+ let uploadedPath=null,committed=false,cleanupWarning=false;
+ saving=true;updateSave();$('glucose').disabled=true;$('measuredAt').disabled=true;$('notes').disabled=true;$('confirmed').disabled=true;$('photo').disabled=true;$('clearBtn').disabled=true;$('logoutBtn').disabled=true;setStatus('saveStatus',original?'正在儲存修改…':'正在儲存…');
  try{
- let photoPath=null;
- if(selectedFile){
- const ext=(selectedFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
- photoPath=`${currentUser.id}/${Date.now()}.${ext}`;
- const {error:upErr}=await sb.storage.from('glucose-photos').upload(photoPath,selectedFile,{upsert:false,contentType:selectedFile.type||'image/jpeg'});
- if(upErr)throw upErr;
+  if(selectedFile){
+   const ext=(selectedFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+   const photoPath=owner+'/'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+   const {error:upErr}=await sb.storage.from('glucose-photos').upload(photoPath,selectedFile,{upsert:false,contentType:selectedFile.type||'image/jpeg'});
+   if(upErr)throw upErr;
+   uploadedPath=photoPath;payload.photo_path=photoPath;
+  }
+  let result;
+  if(original){
+   // Update the same ID only. Preserve the old photo when no new one was selected.
+   let query=sb.from('glucose_records').update(payload).eq('id',original.id).eq('user_id',owner)
+    .eq('measured_at',original.measured_at).eq('glucose_mg_dl',original.glucose_mg_dl);
+   query=original.notes==null?query.is('notes',null):query.eq('notes',original.notes);
+   query=original.photo_path==null?query.is('photo_path',null):query.eq('photo_path',original.photo_path);
+   result=await query.select('id').maybeSingle();
+   if(!result.error&&!result.data){
+    if(uploadedPath)try{const {error}=await sb.storage.from('glucose-photos').remove([uploadedPath]);if(!error)uploadedPath=null}catch{}
+    throw Error('這筆紀錄可能已在其他裝置修改、刪除，或尚未開啟 UPDATE 權限。請重新整理並重新開啟該筆紀錄。');
+   }
+  }else{
+   result=await sb.from('glucose_records').insert({...payload,user_id:owner,photo_path:uploadedPath});
+  }
+  if(result.error){
+   // Only remove the new upload on a definite database rejection, not an ambiguous network error.
+   if(uploadedPath&&result.status>=400&&result.status<500)try{const {error}=await sb.storage.from('glucose-photos').remove([uploadedPath]);if(!error)uploadedPath=null}catch{}
+   throw result.error;
+  }
+  committed=true;
+  // An original photo is never removed until the database update has succeeded.
+  if(original&&uploadedPath&&original.photo_path&&original.photo_path!==uploadedPath){
+   try{const {error}=await sb.storage.from('glucose-photos').remove([original.photo_path]);cleanupWarning=!!error}catch{cleanupWarning=true}
+  }
+  resetRecordForm();setStatus('saveStatus',original?'修改已成功儲存，原紀錄 ID 保持不變。':'紀錄已成功儲存。','ok');
+  if(cleanupWarning)setStatus('saveStatus','修改已儲存，但舊照片檔案未能清理；不影響新紀錄。','err');
+  try{await refresh()}catch(e){setStatus('saveStatus','紀錄已儲存，但歷史清單更新失敗，請按重新整理。','err')}
+ }catch(e){
+  if(!committed)setStatus('saveStatus','儲存失敗：'+formatError(e)+(uploadedPath?'。新照片可能已上傳，請先重新整理確認紀錄狀態再重試。':'') ,'err');
  }
- const {error}=await sb.from('glucose_records').insert({user_id:currentUser.id,measured_at:new Date(measuredAt).toISOString(),glucose_mg_dl:glucose,notes:$('notes').value.trim(),photo_path:photoPath});
- if(error){if(photoPath)await sb.storage.from('glucose-photos').remove([photoPath]);throw error}
- resetPhoto();$('notes').value='';setStatus('saveStatus','紀錄已成功儲存。','ok');await refresh();
- }catch(e){setStatus('saveStatus','儲存失敗：'+formatError(e),'err')}
  finally{saving=false;updateSave();$('glucose').disabled=false;$('measuredAt').disabled=false;$('notes').disabled=false;$('confirmed').disabled=false;$('photo').disabled=false;$('clearBtn').disabled=false;$('logoutBtn').disabled=false;}
 }
 async function photoUrl(path){if(!path)return null;const {data,error}=await sb.storage.from('glucose-photos').createSignedUrl(path,3600);return error?null:data.signedUrl}
@@ -380,7 +428,7 @@ async function refresh(){
 async function render(request,user){
  const tbody=$('records');if(!records.length)tbody.innerHTML='<tr><td colspan="5">尚無紀錄</td></tr>';
  else{
- const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong>${r.glucose_mg_dl}</strong> mg/dL</td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><button class="danger" onclick="deleteRecord('${r.id}')">刪除</button></td></tr>`}));
+ const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong>${r.glucose_mg_dl}</strong> mg/dL</td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
  if(request!==historyRequest||currentUser?.id!==user)return;
  tbody.innerHTML=rows.join('');
  }
@@ -388,7 +436,7 @@ async function render(request,user){
  $('avg').textContent=monthRows.length?(monthRows.reduce((s,r)=>s+r.glucose_mg_dl,0)/monthRows.length).toFixed(1):'—';
  $('latest').textContent=records.length?records[0].glucose_mg_dl:'—';drawChart();
 }
-window.deleteRecord=async id=>{if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
+window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
  if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
 function drawChart(){
@@ -405,7 +453,7 @@ function drawChart(){
 window.addEventListener('resize',drawChart);
 $('refreshBtn').onclick=refresh;
 $('exportBtn').onclick=()=>{const lines=[['測量時間','飯前血糖(mg/dL)','備註'],...records.map(r=>[new Date(r.measured_at).toLocaleString('sv-SE'),r.glucose_mg_dl,(r.notes||'').replace(/^[=+@-]/,"'$&")])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='飯前血糖紀錄.csv';a.click();URL.revokeObjectURL(a.href)};
-// Start only after all app controls have been initialized. Reuse the v3 storage key.
-if(loadConfig()){void connect(true)}
+// Start after all controls are initialized; built-in project is used on every device.
+void connect(true);
 </script>
 </body></html>
