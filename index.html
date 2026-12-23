@@ -59,10 +59,20 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
  .historyScroll table{min-width:480px}
  .stats strong{font-size:26px}
 }
+/* Month filters and history pagination. */
+.historyFilter{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:12px 0}
+.monthField{flex:1;min-width:145px;max-width:230px}
+.monthField label{margin:0 0 5px}
+.monthField input{min-width:0;width:100%;height:42px}
+.historyFilter button,.historyPages button{padding:9px 11px;white-space:nowrap}
+.historyPages{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px}
+.historyFilter button:disabled,.historyPages button:disabled{cursor:default}
+#historyCount{margin:8px 0;color:#536b86;font-size:13px;min-height:1.4em}
+@media(max-width:600px){.historyFilter{gap:6px}.monthField{max-width:none;flex-basis:100%}.historyFilter button{flex:1;font-size:13px;padding:8px 6px}}
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v8</p></header>
+<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v9</p></header>
 <main>
 <section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
 <section class="panel hidden" id="setupPanel">
@@ -118,8 +128,17 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 
 <section class="panel">
 <h2>歷史紀錄</h2><p class="muted">血糖數值高於 126 mg/dL 時標記為紅字。</p>
+<div class="historyFilter" aria-label="月份篩選">
+ <div class="monthField"><label for="historyMonth">查詢年月</label><input id="historyMonth" type="month" placeholder="YYYY-MM"></div>
+ <button type="button" class="secondary" id="prevMonthBtn">‹ 上個月</button>
+ <button type="button" class="secondary" id="nextMonthBtn">下個月 ›</button>
+ <button type="button" class="secondary" id="thisMonthBtn">本月</button>
+ <button type="button" class="secondary" id="allMonthsBtn">全部</button>
+</div>
+<div id="historyCount" role="status" aria-live="polite"></div>
 <div class="historyScroll" tabindex="0" aria-label="歷史紀錄表格，可捲動"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
-<div class="actions"><button class="secondary" id="exportBtn">匯出 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
+<div class="historyPages hidden" id="historyPages"><span id="historyPageLabel" class="muted"></span><div style="display:flex;gap:6px"><button class="secondary" id="prevPageBtn">上一頁</button><button class="secondary" id="nextPageBtn">下一頁</button></div></div>
+<div class="actions"><button class="secondary" id="exportBtn">匯出查詢結果 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
 </section>
 </aside>
 </div>
@@ -134,6 +153,8 @@ function markGlucose(el,value){el.classList.toggle('high-glucose',isHighGlucose(
 function setGlucoseDisplay(id,value){const el=$(id);el.textContent=value;markGlucose(el,value)}
 
 let sb=null, currentUser=null, selectedFile=null, records=[], historyRequest=0, editingRecord=null, editRequest=0;
+let historyMonth=localMonthKey(new Date()),historyPage=0,historyViewRequest=0,historyLoading=false,historyLoaded=false;
+const HISTORY_PAGE_SIZE=50, FETCH_PAGE_SIZE=200;
 // Public browser configuration; never put a Supabase secret or service_role key here.
 const CLOUD_CONFIG=Object.freeze({
  url:'https://lsocmmeavgxqgbmlrpva.supabase.co',
@@ -189,8 +210,8 @@ async function auth(mode){
  if(mode==='signup'&&!result.data.session){setStatus('authStatus','註冊成功！請先至信箱完成驗證，再回來登入。','ok');return}
  if(result.data.user){$('password').value='';await onLogin(result.data.user);}
 }
-async function onLogin(user){currentUser=user;$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
-async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;historyRequest++;records=[];$('records').innerHTML='<tr><td colspan=5>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+async function onLogin(user){currentUser=user;historyMonth=localMonthKey(new Date());historyPage=0;syncHistoryFilter();$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
+async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;historyRequest++;historyViewRequest++;historyLoading=false;historyLoaded=false;records=[];historyPage=0;$('historyCount').textContent='';$('historyPages').classList.add('hidden');$('records').innerHTML='<tr><td colspan=5>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
 $('connectBtn').onclick=()=>connect(false);$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
 // Tyson Bio LCD: match seven segments by darkness relative to the interior.
 const DIGITS=['1110111','0010010','1011101','1011011','0111010','1101011','1101111','1010010','1111111','1111011'];
@@ -452,6 +473,7 @@ async function saveRecord(){
   }
   resetRecordForm();setStatus('saveStatus',original?'修改已成功儲存，原紀錄 ID 保持不變。':'紀錄已成功儲存。','ok');
   if(cleanupWarning)setStatus('saveStatus','修改已儲存，但舊照片檔案未能清理；不影響新紀錄。','err');
+  else if(historyMonth&&localMonthKey(payload.measured_at)!==historyMonth)setStatus('saveStatus','紀錄已儲存至 '+localMonthKey(payload.measured_at)+'；請切換歷史紀錄查詢月份查看。','ok');
   try{await refresh()}catch(e){setStatus('saveStatus','紀錄已儲存，但歷史清單更新失敗，請按重新整理。','err')}
  }catch(e){
   if(!committed)setStatus('saveStatus','儲存失敗：'+formatError(e)+(uploadedPath?'。新照片可能已上傳，請先重新整理確認紀錄狀態再重試。':'') ,'err');
@@ -459,23 +481,79 @@ async function saveRecord(){
  finally{saving=false;updateSave();$('glucose').disabled=false;$('measuredAt').disabled=false;$('notes').disabled=false;$('confirmed').disabled=false;$('photo').disabled=false;$('clearBtn').disabled=false;$('logoutBtn').disabled=false;}
 }
 async function photoUrl(path){if(!path)return null;const {data,error}=await sb.storage.from('glucose-photos').createSignedUrl(path,3600);return error?null:data.signedUrl}
+function localMonthKey(value){
+ const d=value instanceof Date?value:new Date(value);
+ if(!Number.isFinite(d.getTime()))return '';
+ return String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function validMonth(value){return /^\d{4}-(0[1-9]|1[0-2])$/.test(value)}
+function historyLabel(){return historyMonth?historyMonth.slice(0,4)+' 年 '+Number(historyMonth.slice(5))+' 月':'全部月份'}
+function filteredHistory(){return historyMonth?records.filter(r=>localMonthKey(r.measured_at)===historyMonth):records}
+function syncHistoryFilter(){
+ $('historyMonth').value=historyMonth;
+ $('prevMonthBtn').disabled=!historyMonth||historyMonth==='0001-01';$('nextMonthBtn').disabled=!historyMonth||historyMonth==='9999-12';
+ $('allMonthsBtn').setAttribute('aria-pressed',String(!historyMonth));
+ $('thisMonthBtn').setAttribute('aria-pressed',String(historyMonth===localMonthKey(new Date())));
+}
+function setHistoryMonth(value){
+ if(value!==''&&(!validMonth(value)||value.slice(0,4)==='0000')){$('historyCount').textContent='請選擇有效的年月（YYYY-MM）。';return}
+ historyMonth=value;historyPage=0;syncHistoryFilter();if(currentUser&&!historyLoading&&historyLoaded)void renderHistory(historyRequest,currentUser.id);
+}
+function shiftHistoryMonth(offset){
+ if(!historyMonth)return;
+ const [y,m]=historyMonth.split('-').map(Number);let index=y*12+m-1+offset;
+ const year=Math.floor(index/12),month=index%12+1;if(year<1||year>9999)return;
+ setHistoryMonth(String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0'));
+}
 async function refresh(){
  const request=++historyRequest,user=currentUser?.id;if(!user)return;
- const {data,error}=await sb.from('glucose_records').select('*').eq('user_id',user).order('measured_at',{ascending:false}).limit(500);
- if(request!==historyRequest||currentUser?.id!==user)return;
- if(error){setStatus('saveStatus','讀取紀錄失敗：'+formatError(error),'err');return}
- records=data||[];await render(request,user);
+ historyViewRequest++;historyLoading=true;historyLoaded=false;$('historyCount').textContent='正在讀取歷史紀錄…';$('exportBtn').disabled=true;
+ $('prevPageBtn').disabled=true;$('nextPageBtn').disabled=true;
+ try{
+  const collected=[];
+  for(let offset=0;;offset+=FETCH_PAGE_SIZE){
+   const {data,error}=await sb.from('glucose_records').select('*').eq('user_id',user).order('measured_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+FETCH_PAGE_SIZE-1);
+   if(request!==historyRequest||currentUser?.id!==user)return;
+   if(error)throw error;
+   const batch=data||[];collected.push(...batch);
+   if(batch.length<FETCH_PAGE_SIZE)break;
+  }
+  records=[...new Map(collected.map(r=>[r.id,r])).values()];
+  historyLoading=false;historyLoaded=true;
+  await render(request,user);
+ }catch(error){
+  if(request!==historyRequest||currentUser?.id!==user)return;
+  historyLoading=false;records=[];historyPage=0;
+  $('records').innerHTML='<tr><td colspan="5">讀取歷史紀錄失敗，請重新整理。</td></tr>';
+  $('historyCount').textContent='讀取失敗：'+formatError(error);
+  $('historyPages').classList.add('hidden');$('exportBtn').disabled=true;
+  setGlucoseDisplay('avg','—');setGlucoseDisplay('latest','—');drawChart();
+ }
 }
 async function render(request,user){
- const tbody=$('records');if(!records.length)tbody.innerHTML='<tr><td colspan="5">尚無紀錄</td></tr>';
- else{
- const rows=await Promise.all(records.map(async r=>{const url=await photoUrl(r.photo_path);const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong class="${isHighGlucose(r.glucose_mg_dl)?'high-glucose':''}">${r.glucose_mg_dl} mg/dL</strong></td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
  if(request!==historyRequest||currentUser?.id!==user)return;
- tbody.innerHTML=rows.join('');
- }
  const month=new Date();const monthRows=records.filter(r=>{const d=new Date(r.measured_at);return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()});
  setGlucoseDisplay('avg',monthRows.length?(monthRows.reduce((s,r)=>s+Number(r.glucose_mg_dl),0)/monthRows.length).toFixed(1):'—');
  setGlucoseDisplay('latest',records.length?records[0].glucose_mg_dl:'—');drawChart();
+ await renderHistory(request,user);
+}
+async function renderHistory(request,user){
+ if(request!==historyRequest||currentUser?.id!==user||!historyLoaded)return;
+ const view=++historyViewRequest,rowsForMonth=filteredHistory(),total=rowsForMonth.length;
+ const pages=Math.max(1,Math.ceil(total/HISTORY_PAGE_SIZE));
+ historyPage=Math.min(Math.max(historyPage,0),pages-1);
+ const pageRows=rowsForMonth.slice(historyPage*HISTORY_PAGE_SIZE,(historyPage+1)*HISTORY_PAGE_SIZE);
+ $('historyCount').textContent=historyLabel()+' · 共 '+total+' 筆';
+ $('historyPages').classList.toggle('hidden',pages<=1);
+ $('historyPageLabel').textContent='第 '+(historyPage+1)+' / '+pages+' 頁';
+ $('prevPageBtn').disabled=historyPage<=0;$('nextPageBtn').disabled=historyPage>=pages-1;
+ $('exportBtn').disabled=total===0;
+ const tbody=$('records');
+ if(!total){tbody.innerHTML='<tr><td colspan="5">此查詢期間尚無紀錄。</td></tr>';return}
+ tbody.innerHTML='<tr><td colspan="5">正在載入查詢結果…</td></tr>';
+ const rows=await Promise.all(pageRows.map(async r=>{let url=null;try{url=await photoUrl(r.photo_path)}catch{}const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong class="${isHighGlucose(r.glucose_mg_dl)?'high-glucose':''}">${r.glucose_mg_dl} mg/dL</strong></td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
+ if(view!==historyViewRequest||request!==historyRequest||currentUser?.id!==user)return;
+ tbody.innerHTML=rows.join('');
 }
 window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
@@ -493,7 +571,15 @@ function drawChart(){
 }
 window.addEventListener('resize',drawChart);
 $('refreshBtn').onclick=refresh;
-$('exportBtn').onclick=()=>{const lines=[['測量時間','飯前血糖(mg/dL)','備註'],...records.map(r=>[new Date(r.measured_at).toLocaleString('sv-SE'),r.glucose_mg_dl,(r.notes||'').replace(/^[=+@-]/,"'$&")])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='飯前血糖紀錄.csv';a.click();URL.revokeObjectURL(a.href)};
+$('historyMonth').addEventListener('change',()=>setHistoryMonth($('historyMonth').value));
+$('prevMonthBtn').onclick=()=>shiftHistoryMonth(-1);
+$('nextMonthBtn').onclick=()=>shiftHistoryMonth(1);
+$('thisMonthBtn').onclick=()=>setHistoryMonth(localMonthKey(new Date()));
+$('allMonthsBtn').onclick=()=>setHistoryMonth('');
+$('prevPageBtn').onclick=()=>{if(currentUser&&!historyLoading&&historyPage>0){historyPage--;void renderHistory(historyRequest,currentUser.id)}};
+$('nextPageBtn').onclick=()=>{if(currentUser&&!historyLoading&&(historyPage+1)*HISTORY_PAGE_SIZE<filteredHistory().length){historyPage++;void renderHistory(historyRequest,currentUser.id)}};
+syncHistoryFilter();
+$('exportBtn').onclick=()=>{const lines=[['測量時間','飯前血糖(mg/dL)','備註'],...filteredHistory().map(r=>[new Date(r.measured_at).toLocaleString('sv-SE'),r.glucose_mg_dl,(r.notes||'').replace(/^[=+@-]/,"'$&")])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='飯前血糖紀錄_'+(historyMonth||'全部')+'.csv';a.click();URL.revokeObjectURL(a.href)};
 // Start after all controls are initialized; built-in project is used on every device.
 void connect(true);
 </script>
