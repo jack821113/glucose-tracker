@@ -7,9 +7,9 @@
 <title>每日飯前血糖紀錄</title>
 <style>
 :root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#172c46;background:#f2f6fc}
-*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(110deg,#173e80,#2368c6);color:white;padding:22px max(18px,calc((100% - 980px)/2))}
+*{box-sizing:border-box}body{margin:0}header{background:linear-gradient(110deg,#173e80,#2368c6);color:white;padding:22px max(18px,calc((100% - 1400px)/2))}
 header h1{font-size:23px;margin:0 0 5px}header p{margin:0;opacity:.88;font-size:13px}
-main{max-width:980px;margin:22px auto;padding:0 16px 40px}.panel{background:white;border:1px solid #d7e3f2;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #173d7010}
+main{max-width:1440px;margin:22px auto;padding:0 16px 40px}.panel{background:white;border:1px solid #d7e3f2;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 3px 12px #173d7010}
 h2{font-size:17px;margin:0 0 14px}.muted{color:#536b86;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .stats{background:#eaf2fe;border-radius:12px;padding:14px}.stats strong{display:block;font-size:28px;margin-top:4px}
 label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #c6d6ea;border-radius:10px;padding:11px;background:#fff;color:#172c46}
@@ -31,10 +31,38 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .chartLegend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;font-size:12px;color:#536b86;margin:5px 0 12px}
 .legendDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#2059a8}.legendDot.high{background:#bb1729}
 input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:focus-visible{outline:2px solid #2059a8;outline-offset:2px}
+/* Desktop workspace: input on the left, past readings on the right. */
+#connectingPanel,#setupPanel,#authPanel{max-width:680px;margin:0 auto 16px}
+#app{display:grid;grid-template-columns:minmax(340px,2fr) minmax(0,3fr);gap:20px;align-items:start}
+#recordPanel,.dataColumn{min-width:0}
+#recordPanel{margin:0;scroll-margin-top:16px}
+.dataColumn{display:flex;flex-direction:column;gap:16px}
+.dataColumn .panel{margin:0;min-width:0}
+.historyScroll{max-width:100%;overflow-x:auto}
+.historyScroll table{min-width:530px}
+.historyScroll td:nth-child(2){white-space:nowrap}
+.historyScroll td:nth-child(4){min-width:90px;max-width:260px;overflow-wrap:anywhere}
+#chart{display:block;max-width:100%}
+#recordPanel input,#recordPanel textarea{min-width:0;max-width:100%}
+#recordPanel .actions button{flex-shrink:0}
+@media(min-width:961px){
+ .historyScroll{max-height:58vh;overflow-y:auto}
+ .historyScroll th{position:sticky;top:0;z-index:1;background:#eaf2fe}
+}
+@media(max-width:960px){
+ #app{grid-template-columns:minmax(0,1fr);gap:16px}
+ main{max-width:740px}
+ .dataColumn{gap:16px}
+}
+@media(max-width:600px){
+ main{margin-top:14px;padding:0 12px 30px}
+ .historyScroll table{min-width:480px}
+ .stats strong{font-size:26px}
+}
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v7</p></header>
+<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v8</p></header>
 <main>
 <section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
 <section class="panel hidden" id="setupPanel">
@@ -51,14 +79,6 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 </section>
 
 <div id="app" class="hidden">
-<section class="panel">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">血糖概況</h2><button class="secondary" id="logoutBtn">登出</button></div>
-<div class="grid" style="margin-top:14px">
-<div class="stats"><span class="muted">本月平均</span><strong id="avg">—</strong><span class="muted">mg/dL</span></div>
-<div class="stats"><span class="muted">最近一次</span><strong id="latest">—</strong><span class="muted">mg/dL</span></div>
-</div>
-</section>
-
 <section class="panel" id="recordPanel">
 <h2 id="formTitle">新增飯前血糖紀錄</h2>
 <div id="editNotice" class="hidden" style="background:#eaf2fe;border:1px solid #c5d9f3;border-radius:10px;padding:12px;margin-bottom:12px">
@@ -82,7 +102,14 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 <label>備註（選填）</label><textarea id="notes" rows="2" placeholder="例如：起床後、早餐前；如有特殊情況可記錄"></textarea>
 <div class="actions"><button id="saveBtn">儲存紀錄</button><button class="secondary" id="clearBtn">清除</button></div><div id="saveStatus" class="status"></div>
 </section>
-
+<aside class="dataColumn" aria-label="過去血糖數據">
+<section class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">血糖概況</h2><button class="secondary" id="logoutBtn">登出</button></div>
+<div class="grid" style="margin-top:14px">
+<div class="stats"><span class="muted">本月平均</span><strong id="avg">—</strong><span class="muted">mg/dL</span></div>
+<div class="stats"><span class="muted">最近一次</span><strong id="latest">—</strong><span class="muted">mg/dL</span></div>
+</div>
+</section>
 <section class="panel">
 <h2>血糖趨勢</h2><p class="muted">最近 30 筆紀錄；圖表僅供觀察趨勢，不代表診斷。</p>
 <div class="chartLegend"><span><i class="legendDot"></i>126 mg/dL 以下（含）</span><span><i class="legendDot high"></i>高於 126 mg/dL</span></div>
@@ -91,9 +118,10 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 
 <section class="panel">
 <h2>歷史紀錄</h2><p class="muted">血糖數值高於 126 mg/dL 時標記為紅字。</p>
-<div style="overflow-x:auto"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
+<div class="historyScroll" tabindex="0" aria-label="歷史紀錄表格，可捲動"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
 <div class="actions"><button class="secondary" id="exportBtn">匯出 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
 </section>
+</aside>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -453,7 +481,7 @@ window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
  if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
 function drawChart(){
- const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;if(w<=0)return;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
  const arr=[...records].slice(0,30).reverse();if(!arr.length){ctx.fillStyle='#657993';ctx.font='14px sans-serif';ctx.fillText('新增紀錄後會顯示趨勢圖',12,30);return}
  const vals=arr.map(x=>x.glucose_mg_dl),min=Math.min(40,Math.floor(Math.min(...vals)/10)*10),max=Math.max(160,Math.ceil(Math.max(...vals)/10)*10),left=36,right=10,top=12,bottom=30;
  ctx.strokeStyle='#d7e3f2';ctx.fillStyle='#536b86';ctx.font='11px sans-serif';
