@@ -39,9 +39,9 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 .dataColumn{display:flex;flex-direction:column;gap:16px}
 .dataColumn .panel{margin:0;min-width:0}
 .historyScroll{max-width:100%;overflow-x:auto}
-.historyScroll table{min-width:530px}
+.historyScroll table{min-width:460px}
 .historyScroll td:nth-child(2){white-space:nowrap}
-.historyScroll td:nth-child(4){min-width:90px;max-width:260px;overflow-wrap:anywhere}
+.historyScroll td:nth-child(3){min-width:90px;max-width:260px;overflow-wrap:anywhere}
 #chart{display:block;max-width:100%}
 #recordPanel input,#recordPanel textarea{min-width:0;max-width:100%}
 #recordPanel .actions button{flex-shrink:0}
@@ -56,7 +56,7 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 }
 @media(max-width:600px){
  main{margin-top:14px;padding:0 12px 30px}
- .historyScroll table{min-width:480px}
+ .historyScroll table{min-width:410px}
  .stats strong{font-size:26px}
 }
 /* Month filters and history pagination. */
@@ -69,10 +69,19 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 .historyFilter button:disabled,.historyPages button:disabled{cursor:default}
 #historyCount{margin:8px 0;color:#536b86;font-size:13px;min-height:1.4em}
 @media(max-width:600px){.historyFilter{gap:6px}.monthField{max-width:none;flex-basis:100%}.historyFilter button{flex:1;font-size:13px;padding:8px 6px}}
+/* Paste and drop use the same temporary, browser-only OCR input. */
+.photoDrop{border:2px dashed #b2c9e7;border-radius:12px;background:#f7faff;text-align:center;padding:15px 10px;margin:10px 0;color:#174b91;cursor:default;overflow-wrap:anywhere}
+.photoDrop strong{display:block;font-size:14px;margin-bottom:5px}
+.photoDrop:focus,.photoDrop.dragover{outline:2px solid #86b5f6;outline-offset:2px;border-color:#2059a8;background:#eaf2fe}
+.photoDrop .muted{display:block;font-size:12px}
+.photoInputActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photoInputActions button{flex:1}
+.photoInputActions input{flex:1;min-width:150px}
+@media(max-width:600px){.photoInputActions{align-items:stretch}.photoInputActions button{flex-basis:100%}}
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v9</p></header>
+<header><h1>每日飯前血糖紀錄</h1><p>Tyson Bio 分區辨識・雲端保存・跨裝置查看 · v11</p></header>
 <main>
 <section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
 <section class="panel hidden" id="setupPanel">
@@ -93,12 +102,16 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 <h2 id="formTitle">新增飯前血糖紀錄</h2>
 <div id="editNotice" class="hidden" style="background:#eaf2fe;border:1px solid #c5d9f3;border-radius:10px;padding:12px;margin-bottom:12px">
 <strong>正在編輯現有紀錄</strong><p class="muted" id="editOriginal" style="margin:6px 0"></p>
-<div id="existingPhoto" class="hidden" style="display:flex;align-items:center;gap:10px;margin-top:8px">
-<a id="existingPhotoLink" target="_blank" rel="noopener"><img id="existingPhotoImg" class="entry-photo" alt="原始照片"></a>
-<span class="muted">原始照片會保留，除非選擇新照片並成功儲存。</span></div>
+
 </div>
 <label>測量日期及時間</label><input id="measuredAt" type="datetime-local">
-<label for="photo">血糖機照片（選擇相簿或拍照）</label><input id="photo" type="file" accept="image/*">
+<label for="photo">血糖機照片（僅供辨識）</label>
+<div id="photoDrop" class="photoDrop" tabindex="0" role="region" aria-label="拖曳或貼上圖片">
+<strong>拖曳照片到此處，或按 Ctrl + V 貼上</strong>
+<span class="muted">可從 LINE 複製圖片；Mac 使用 ⌘ + V</span>
+</div>
+<div class="photoInputActions"><button type="button" id="pastePhotoBtn" class="secondary">貼上照片</button><input id="photo" type="file" accept="image/*" aria-label="選取照片或拍照"></div>
+<p class="muted">照片僅在此裝置暫時辨識，不上傳雲端；儲存後清除網頁中的照片預覽。</p>
 <div id="photoTools" class="hidden">
 <p class="muted" id="fileName"></p><p class="muted">請確認白框包住整個 LCD 螢幕。若位置不符，直接在照片上拖曳框出螢幕（左上至右下）；原始照片不會被裁切或變更。</p>
 <canvas id="meterCanvas" aria-label="照片及辨識區域"></canvas>
@@ -106,7 +119,7 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 <div class="actions"><button id="resetCrop" class="secondary">恢復預設框</button><button id="rotatePhoto" class="secondary">旋轉 90°</button><button id="ocrBtn" class="secondary" disabled>重新辨識</button><button id="fallbackBtn" class="secondary" disabled>一般 OCR 備用</button></div>
 <div id="cropGrid"></div><div id="candidateList"></div>
 </div>
-<div id="ocrStatus" class="status muted">上傳照片後會自動辨識；儲存前請核對。</div>
+<div id="ocrStatus" class="status muted">選取照片後會在瀏覽器內自動辨識；儲存前請核對。</div>
 <label>飯前血糖（mg/dL）</label><input id="glucose" type="number" min="20" max="800" step="1" placeholder="例如 105">
 <div id="confirmArea" class="hidden"><input type="checkbox" id="confirmed"><label for="confirmed">我已對照原始照片確認血糖數值（mg/dL）、測量日期、年份及時間（含上午／下午）正確。</label></div>
 <label>備註（選填）</label><textarea id="notes" rows="2" placeholder="例如：起床後、早餐前；如有特殊情況可記錄"></textarea>
@@ -136,7 +149,7 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
  <button type="button" class="secondary" id="allMonthsBtn">全部</button>
 </div>
 <div id="historyCount" role="status" aria-live="polite"></div>
-<div class="historyScroll" tabindex="0" aria-label="歷史紀錄表格，可捲動"><table><thead><tr><th>日期時間</th><th>血糖</th><th>照片</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="5">尚無紀錄</td></tr></tbody></table></div>
+<div class="historyScroll" tabindex="0" aria-label="歷史紀錄表格，可捲動"><table><thead><tr><th>日期時間</th><th>血糖</th><th>備註</th><th>操作</th></tr></thead><tbody id="records"><tr><td colspan="4">尚無紀錄</td></tr></tbody></table></div>
 <div class="historyPages hidden" id="historyPages"><span id="historyPageLabel" class="muted"></span><div style="display:flex;gap:6px"><button class="secondary" id="prevPageBtn">上一頁</button><button class="secondary" id="nextPageBtn">下一頁</button></div></div>
 <div class="actions"><button class="secondary" id="exportBtn">匯出查詢結果 CSV</button><button class="secondary" id="refreshBtn">重新整理</button></div>
 </section>
@@ -211,7 +224,7 @@ async function auth(mode){
  if(result.data.user){$('password').value='';await onLogin(result.data.user);}
 }
 async function onLogin(user){currentUser=user;historyMonth=localMonthKey(new Date());historyPage=0;syncHistoryFilter();$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
-async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;historyRequest++;historyViewRequest++;historyLoading=false;historyLoaded=false;records=[];historyPage=0;$('historyCount').textContent='';$('historyPages').classList.add('hidden');$('records').innerHTML='<tr><td colspan=5>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;historyRequest++;historyViewRequest++;historyLoading=false;historyLoaded=false;records=[];historyPage=0;$('historyCount').textContent='';$('historyPages').classList.add('hidden');$('records').innerHTML='<tr><td colspan=4>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
 $('connectBtn').onclick=()=>connect(false);$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
 // Tyson Bio LCD: match seven segments by darkness relative to the interior.
 const DIGITS=['1110111','0010010','1011101','1011011','0111010','1101011','1101111','1010010','1111111','1111011'];
@@ -285,14 +298,14 @@ function segmentRead(c,kind){
  return [...candidates].map(([value,score])=>({value,score})).sort((a,b)=>b.score-a.score).slice(0,5);
 }
 function validMonthDay(m,d){return Number.isInteger(m)&&Number.isInteger(d)&&m>=1&&m<=12&&d>=1&&d<=new Date(2000,m,0).getDate()}
-let sourceCanvas=null, screenBox=null, generation=0, busy=false, saving=false, dragStart=null;
+let sourceCanvas=null, screenBox=null, generation=0, busy=false, saving=false, dragStart=null,clipboardReading=false;
 const preset=[.23,.32,.51,.23];
 const relativeRegions={date:[(.255-.23)/.51,(.335-.32)/.23,.185/.51,.049/.23],time:[(.51-.23)/.51,(.332-.32)/.23,.15/.51,.051/.23],glucose:[(.32-.23)/.51,(.38-.32)/.23,.30/.51,.125/.23]};
 const regionNames={date:'日期',time:'時間',glucose:'血糖'};
 const regionColors={date:'#2563eb',time:'#d97706',glucose:'#7048b2'};
 function regionBox(k){const [x,y,w,h]=screenBox,[a,b,c,d]=relativeRegions[k];return [x+a*w,y+b*h,c*w,d*h]}
 function unconfirm(){$('confirmed').checked=false;updateSave()}
-function updateSave(){markGlucose($('glucose'),$('glucose').value);$('saveBtn').disabled=busy||saving||(!!selectedFile&&!$('confirmed').checked)}
+function updateSave(){$('pastePhotoBtn').disabled=saving||clipboardReading;markGlucose($('glucose'),$('glucose').value);$('saveBtn').disabled=busy||saving||(!!selectedFile&&!$('confirmed').checked)}
 function renderPreview(){
  if(!sourceCanvas)return;
  const cv=$('meterCanvas'),scale=Math.min(1,720/Math.max(sourceCanvas.width,sourceCanvas.height));
@@ -312,27 +325,85 @@ $('meterCanvas').onpointerup=e=>{if(!dragStart)return;const [x,y]=canvasPoint(e)
 };
 $('meterCanvas').onpointercancel=()=>{dragStart=null};
 function resetPhoto(){
- generation++;busy=false;selectedFile=null;sourceCanvas=null;screenBox=null;dragStart=null;
+ generation++;busy=false;selectedFile=null;sourceCanvas=null;screenBox=null;dragStart=null;chosen={};
+ $('meterCanvas').width=0;$('meterCanvas').height=0;$('fileName').textContent='';
  $('photo').value='';$('photoTools').classList.add('hidden');$('ocrBtn').disabled=true;$('fallbackBtn').disabled=true;
  $('candidateList').replaceChildren();$('cropGrid').replaceChildren();$('confirmArea').classList.add('hidden');$('confirmed').checked=false;
- $('glucose').value='';$('measuredAt').value=localDateTime();setStatus('ocrStatus','上傳照片後會自動辨識；儲存前請核對。');
+ $('glucose').value='';$('measuredAt').value=localDateTime();setStatus('ocrStatus','選取照片後會在瀏覽器內自動辨識；儲存前請核對。');
  updateSave();
 }
-$('photo').addEventListener('change',async e=>{
- const file=e.target.files[0];resetPhoto();if(!file)return;
+function isImageFile(file){
+ if(!file)return false;
+ return /^image\//i.test(file.type||'')||(!file.type&&/\.(png|jpe?g|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(file.name||''));
+}
+function getTransferImage(transfer){
+ if(!transfer)return null;
+ for(const file of Array.from(transfer.files||[]))if(isImageFile(file))return file;
+ for(const item of Array.from(transfer.items||[])){
+  if(item.kind==='file'&&(!item.type||/^image\//i.test(item.type))){
+   const image=item.getAsFile();if(isImageFile(image))return image;
+  }
+ }
+ return null;
+}
+async function receivePhoto(file,source='file'){
+ if(!currentUser||saving)return;
+ if(!isImageFile(file)){setStatus('ocrStatus','沒有取得可辨識的圖片資料。請複製圖片本身、使用螢幕截圖，或選取照片。','err');return}
+ resetPhoto();
  selectedFile=file;const token=++generation; // retain File even after resetting the file input; display its name separately
- $('fileName').textContent=file.name;$('confirmArea').classList.remove('hidden');$('photoTools').classList.remove('hidden');
+ $('fileName').textContent=source==='file'?(file.name||'選取的照片'):source==='drop'?'拖曳的照片':'剪貼簿照片';$('confirmArea').classList.remove('hidden');$('photoTools').classList.remove('hidden');
  $('measuredAt').value='';unconfirm();busy=true;updateSave();setStatus('ocrStatus','讀取照片中…');
- const url=URL.createObjectURL(file);
+ let url;
  try{
+  url=URL.createObjectURL(file);
   const img=new Image();img.src=url;await img.decode();if(token!==generation)return;
   sourceCanvas=document.createElement('canvas');const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
   sourceCanvas.width=Math.round(img.naturalWidth*scale);sourceCanvas.height=Math.round(img.naturalHeight*scale);
   sourceCanvas.getContext('2d').drawImage(img,0,0,sourceCanvas.width,sourceCanvas.height);
   screenBox=sourceCanvas.width/sourceCanvas.height>.85?[.15,.15,.7,.7]:[...preset];renderPreview();busy=false;await runOCR(false);
  }catch(err){if(token===generation){busy=false;setStatus('ocrStatus','無法讀取照片格式。請改用 JPG / PNG / WebP，或清除照片並手動輸入。','err');updateSave()}}
- finally{URL.revokeObjectURL(url)}
+ finally{if(url)URL.revokeObjectURL(url)}
+
+}
+$('photo').addEventListener('change',e=>{const file=e.target.files[0];if(file)void receivePhoto(file,'file')});
+document.addEventListener('paste',e=>{
+ if(!currentUser||saving||$('app').classList.contains('hidden'))return;
+ const file=getTransferImage(e.clipboardData);
+ if(file){e.preventDefault();void receivePhoto(file,'paste')}
+ else if(e.target===$('photoDrop')){e.preventDefault();setStatus('ocrStatus','剪貼簿沒有圖片。請在 LINE 複製圖片本身，或使用截圖。','err')}
 });
+const dropZone=$('photoDrop');
+dropZone.addEventListener('dragover',e=>{e.preventDefault();if(!currentUser||saving)return;dropZone.classList.add('dragover');if(e.dataTransfer)e.dataTransfer.dropEffect='copy'});
+dropZone.addEventListener('dragleave',e=>{if(!dropZone.contains(e.relatedTarget))dropZone.classList.remove('dragover')});
+dropZone.addEventListener('drop',e=>{
+ e.preventDefault();dropZone.classList.remove('dragover');
+ if(!currentUser||saving)return;
+ const file=getTransferImage(e.dataTransfer);
+ if(file)void receivePhoto(file,'drop');
+ else setStatus('ocrStatus','拖入的內容不是圖片檔案。請改用複製圖片再貼上，或使用截圖。','err');
+});
+$('pastePhotoBtn').onclick=async()=>{
+ if(!currentUser||saving||clipboardReading)return;
+ if(!navigator.clipboard||typeof navigator.clipboard.read!=='function'){
+  dropZone.focus();setStatus('ocrStatus','瀏覽器不支援直接讀取剪貼簿。請在此區按 Ctrl + V / ⌘ + V 或選取照片。','err');return
+ }
+ const owner=currentUser.id,token=generation;clipboardReading=true;updateSave();
+ const stillCurrent=()=>currentUser?.id===owner&&token===generation&&!saving;
+ try{
+  // Clipboard is read only when a user clicks the paste button.
+  const items=await navigator.clipboard.read();
+  if(!stillCurrent())return;
+  for(const item of items){
+   const type=item.types.find(t=>/^image\//i.test(t));if(!type)continue;
+   const blob=await item.getType(type);
+   if(stillCurrent())void receivePhoto(blob,'paste');
+   return;
+  }
+  setStatus('ocrStatus','剪貼簿沒有圖片。請複製 LINE 圖片本身，不要只複製連結。','err');
+ }catch(err){
+  if(stillCurrent()){dropZone.focus();setStatus('ocrStatus','無法讀取剪貼簿或權限遭拒。請允許貼上，或點選上方區域後按 Ctrl + V / ⌘ + V。','err')}
+ }finally{clipboardReading=false;updateSave()}
+};
 function resetCrop(){if(!sourceCanvas||busy||saving)return;screenBox=sourceCanvas.width/sourceCanvas.height>.85?[.15,.15,.7,.7]:[...preset];renderPreview();$('glucose').value='';unconfirm();$('measuredAt').value='';$('candidateList').replaceChildren();$('cropGrid').replaceChildren();setStatus('ocrStatus','已恢復預設區域，請重新辨識。')}
 $('resetCrop').onclick=resetCrop;
 $('rotatePhoto').onclick=()=>{if(!sourceCanvas||busy||saving)return;const c=document.createElement('canvas');c.width=sourceCanvas.height;c.height=sourceCanvas.width;const ctx=c.getContext('2d');ctx.translate(c.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(sourceCanvas,0,0);sourceCanvas=c;resetCrop()};
@@ -399,8 +470,7 @@ $('glucose').oninput=unconfirm;$('measuredAt').oninput=unconfirm;
 function resetRecordForm(){
  editingRecord=null;editRequest++;resetPhoto();$('notes').value='';
  $('formTitle').textContent='新增飯前血糖紀錄';$('saveBtn').textContent='儲存紀錄';$('clearBtn').textContent='清除';
- $('editNotice').classList.add('hidden');$('existingPhoto').classList.add('hidden');
- $('existingPhotoImg').removeAttribute('src');$('existingPhotoLink').removeAttribute('href');
+ $('editNotice').classList.add('hidden');
 }
 window.editRecord=async id=>{
  if(saving||!currentUser)return;
@@ -414,15 +484,7 @@ window.editRecord=async id=>{
  $('editOriginal').textContent='原紀錄：'+new Date(record.measured_at).toLocaleString('zh-TW',{hour12:false})+' · ';
  const originalValue=document.createElement('strong');originalValue.textContent=record.glucose_mg_dl+' mg/dL';markGlucose(originalValue,record.glucose_mg_dl);$('editOriginal').append(originalValue);
  $('glucose').value=record.glucose_mg_dl;updateSave();$('measuredAt').value=localDateTime(record.measured_at);$('notes').value=record.notes||'';
- setStatus('ocrStatus','可直接修改欄位，或選擇新照片重新辨識。未上傳新照片就會保留原始照片。');
- if(record.photo_path){
-  try{
-   const url=await photoUrl(record.photo_path);
-   if(request===editRequest&&editingRecord?.id===id&&url){
-    $('existingPhotoImg').src=url;$('existingPhotoLink').href=url;$('existingPhoto').classList.remove('hidden');
-   }
-  }catch{}
- }
+ setStatus('ocrStatus','可直接修改欄位，或選擇照片重新辨識；照片不會上傳或保存。');
  if(request===editRequest){setStatus('saveStatus','');$('recordPanel').scrollIntoView({behavior:'smooth',block:'start'})}
 };
 $('saveBtn').onclick=saveRecord;
@@ -436,51 +498,34 @@ async function saveRecord(){
  const original=editingRecord,owner=currentUser.id;
  if(original&&original.user_id!==owner)return;
  const payload={measured_at:original&&measuredAt===localDateTime(original.measured_at)?original.measured_at:new Date(measuredAt).toISOString(),glucose_mg_dl:glucose,notes:$('notes').value.trim()};
- let uploadedPath=null,committed=false,cleanupWarning=false;
+ let committed=false;
  saving=true;updateSave();$('glucose').disabled=true;$('measuredAt').disabled=true;$('notes').disabled=true;$('confirmed').disabled=true;$('photo').disabled=true;$('clearBtn').disabled=true;$('logoutBtn').disabled=true;setStatus('saveStatus',original?'正在儲存修改…':'正在儲存…');
  try{
-  if(selectedFile){
-   const ext=(selectedFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-   const photoPath=owner+'/'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.'+ext;
-   const {error:upErr}=await sb.storage.from('glucose-photos').upload(photoPath,selectedFile,{upsert:false,contentType:selectedFile.type||'image/jpeg'});
-   if(upErr)throw upErr;
-   uploadedPath=photoPath;payload.photo_path=photoPath;
-  }
+  // OCR inputs exist only in browser memory; cloud writes never contain a new photo.
   let result;
   if(original){
-   // Update the same ID only. Preserve the old photo when no new one was selected.
+   // Update the same ID only; legacy photo paths are left untouched.
    let query=sb.from('glucose_records').update(payload).eq('id',original.id).eq('user_id',owner)
     .eq('measured_at',original.measured_at).eq('glucose_mg_dl',original.glucose_mg_dl);
    query=original.notes==null?query.is('notes',null):query.eq('notes',original.notes);
    query=original.photo_path==null?query.is('photo_path',null):query.eq('photo_path',original.photo_path);
    result=await query.select('id').maybeSingle();
    if(!result.error&&!result.data){
-    if(uploadedPath)try{const {error}=await sb.storage.from('glucose-photos').remove([uploadedPath]);if(!error)uploadedPath=null}catch{}
     throw Error('這筆紀錄可能已在其他裝置修改、刪除，或尚未開啟 UPDATE 權限。請重新整理並重新開啟該筆紀錄。');
    }
   }else{
-   result=await sb.from('glucose_records').insert({...payload,user_id:owner,photo_path:uploadedPath});
+   result=await sb.from('glucose_records').insert({...payload,user_id:owner,photo_path:null});
   }
-  if(result.error){
-   // Only remove the new upload on a definite database rejection, not an ambiguous network error.
-   if(uploadedPath&&result.status>=400&&result.status<500)try{const {error}=await sb.storage.from('glucose-photos').remove([uploadedPath]);if(!error)uploadedPath=null}catch{}
-   throw result.error;
-  }
+  if(result.error)throw result.error;
   committed=true;
-  // An original photo is never removed until the database update has succeeded.
-  if(original&&uploadedPath&&original.photo_path&&original.photo_path!==uploadedPath){
-   try{const {error}=await sb.storage.from('glucose-photos').remove([original.photo_path]);cleanupWarning=!!error}catch{cleanupWarning=true}
-  }
   resetRecordForm();setStatus('saveStatus',original?'修改已成功儲存，原紀錄 ID 保持不變。':'紀錄已成功儲存。','ok');
-  if(cleanupWarning)setStatus('saveStatus','修改已儲存，但舊照片檔案未能清理；不影響新紀錄。','err');
-  else if(historyMonth&&localMonthKey(payload.measured_at)!==historyMonth)setStatus('saveStatus','紀錄已儲存至 '+localMonthKey(payload.measured_at)+'；請切換歷史紀錄查詢月份查看。','ok');
+  if(historyMonth&&localMonthKey(payload.measured_at)!==historyMonth)setStatus('saveStatus','紀錄已儲存至 '+localMonthKey(payload.measured_at)+'；請切換歷史紀錄查詢月份查看。','ok');
   try{await refresh()}catch(e){setStatus('saveStatus','紀錄已儲存，但歷史清單更新失敗，請按重新整理。','err')}
  }catch(e){
-  if(!committed)setStatus('saveStatus','儲存失敗：'+formatError(e)+(uploadedPath?'。新照片可能已上傳，請先重新整理確認紀錄狀態再重試。':'') ,'err');
+  if(!committed)setStatus('saveStatus','儲存失敗：'+formatError(e),'err');
  }
  finally{saving=false;updateSave();$('glucose').disabled=false;$('measuredAt').disabled=false;$('notes').disabled=false;$('confirmed').disabled=false;$('photo').disabled=false;$('clearBtn').disabled=false;$('logoutBtn').disabled=false;}
 }
-async function photoUrl(path){if(!path)return null;const {data,error}=await sb.storage.from('glucose-photos').createSignedUrl(path,3600);return error?null:data.signedUrl}
 function localMonthKey(value){
  const d=value instanceof Date?value:new Date(value);
  if(!Number.isFinite(d.getTime()))return '';
@@ -524,7 +569,7 @@ async function refresh(){
  }catch(error){
   if(request!==historyRequest||currentUser?.id!==user)return;
   historyLoading=false;records=[];historyPage=0;
-  $('records').innerHTML='<tr><td colspan="5">讀取歷史紀錄失敗，請重新整理。</td></tr>';
+  $('records').innerHTML='<tr><td colspan="4">讀取歷史紀錄失敗，請重新整理。</td></tr>';
   $('historyCount').textContent='讀取失敗：'+formatError(error);
   $('historyPages').classList.add('hidden');$('exportBtn').disabled=true;
   setGlucoseDisplay('avg','—');setGlucoseDisplay('latest','—');drawChart();
@@ -549,13 +594,13 @@ async function renderHistory(request,user){
  $('prevPageBtn').disabled=historyPage<=0;$('nextPageBtn').disabled=historyPage>=pages-1;
  $('exportBtn').disabled=total===0;
  const tbody=$('records');
- if(!total){tbody.innerHTML='<tr><td colspan="5">此查詢期間尚無紀錄。</td></tr>';return}
- tbody.innerHTML='<tr><td colspan="5">正在載入查詢結果…</td></tr>';
- const rows=await Promise.all(pageRows.map(async r=>{let url=null;try{url=await photoUrl(r.photo_path)}catch{}const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong class="${isHighGlucose(r.glucose_mg_dl)?'high-glucose':''}">${r.glucose_mg_dl} mg/dL</strong></td><td>${url?`<a href="${url}" target="_blank" rel="noopener"><img class="entry-photo" src="${url}" alt="血糖照片"></a>`:'—'}</td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`}));
+ if(!total){tbody.innerHTML='<tr><td colspan="4">此查詢期間尚無紀錄。</td></tr>';return}
+ tbody.innerHTML='<tr><td colspan="4">正在載入查詢結果…</td></tr>';
+ const rows=pageRows.map(r=>{const date=new Date(r.measured_at).toLocaleString('zh-TW',{hour12:false});return `<tr><td>${escapeHtml(date)}</td><td><strong class="${isHighGlucose(r.glucose_mg_dl)?'high-glucose':''}">${r.glucose_mg_dl} mg/dL</strong></td><td>${escapeHtml(r.notes||'')}</td><td><div style="display:flex;gap:5px;white-space:nowrap"><button class="secondary" style="padding:7px 10px" onclick="editRecord('${r.id}')">編輯</button><button class="danger" style="padding:7px 10px" onclick="deleteRecord('${r.id}')">刪除</button></div></td></tr>`});
  if(view!==historyViewRequest||request!==historyRequest||currentUser?.id!==user)return;
  tbody.innerHTML=rows.join('');
 }
-window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄及照片？'))return;const r=records.find(x=>x.id===id);if(!r)return;
+window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄？若舊版曾保存對應照片，也會一併刪除。'))return;const r=records.find(x=>x.id===id);if(!r)return;
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
  if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
 function drawChart(){
