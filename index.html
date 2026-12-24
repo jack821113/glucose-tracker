@@ -85,10 +85,25 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 .chartTooltip strong{display:block;font-size:16px;color:#2059a8;margin:4px 0 0}
 .chartTooltip .high-glucose{color:#bb1729!important}
 .chartTooltipNote{margin-top:5px;max-width:225px;max-height:54px;overflow:hidden;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+/* V14 overview, completion status and date-range selector. */
+header h1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}
+.versionNumber{font-size:13px;font-weight:500;color:#dceaff;white-space:nowrap}
+.overviewGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.overviewGrid .stats{min-width:0;padding:12px}
+.overviewGrid .stats strong{font-size:26px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.overviewGrid .stats .muted{display:block}
+.todayStatus{background:#edf4fe;color:#174b91;border:1px solid #d7e3f2;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:650}
+.todayStatus.complete{background:#e9f7ef;border-color:#c5e6d1;color:#16724f}
+.todayStatus.pending{background:#fff7e3;border-color:#ead8a3;color:#855b13}
+.chartRanges{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chartRanges button{padding:8px 12px;flex:1;min-width:64px}
+.chartRanges button[aria-pressed="true"]{background:#2059a8;color:white}
+.legendReference{display:inline-block;width:17px;border-top:2px dashed #bb1729;vertical-align:middle;margin-right:6px}
+@media(max-width:600px){.overviewGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.overviewGrid .stats strong{font-size:24px}.chartRanges{gap:5px}.chartRanges button{padding:8px 5px;font-size:13px}}
 </style>
 </head>
 <body>
-<header><h1>每日飯前血糖紀錄</h1><p>v13</p></header>
+<header><h1>每日飯前血糖紀錄 <span class="versionNumber">v14</span></h1></header>
 <main>
 <section class="panel" id="connectingPanel" role="status"><h2>正在連接雲端資料庫…</h2><p class="muted">正在連接已設定的 Supabase 專案及確認登入狀態。</p></section>
 <section class="panel hidden" id="setupPanel">
@@ -107,6 +122,7 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 <div id="app" class="hidden">
 <section class="panel" id="recordPanel">
 <h2 id="formTitle">新增飯前血糖紀錄</h2>
+<div class="todayStatus" id="todayStatus" role="status" aria-live="polite">今日紀錄：讀取中…</div>
 <div id="editNotice" class="hidden" style="background:#eaf2fe;border:1px solid #c5d9f3;border-radius:10px;padding:12px;margin-bottom:12px">
 <strong>正在編輯現有紀錄</strong><p class="muted" id="editOriginal" style="margin:6px 0"></p>
 
@@ -135,14 +151,25 @@ input:focus,textarea:focus{outline:2px solid #86b5f6;outline-offset:1px}button:f
 <aside class="dataColumn" aria-label="過去血糖數據">
 <section class="panel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">血糖概況</h2><button class="secondary" id="logoutBtn">登出</button></div>
-<div class="grid" style="margin-top:14px">
+<div class="overviewGrid">
+<div class="stats"><span class="muted">本週平均</span><strong id="weekAvg">—</strong><span class="muted">mg/dL · 週一至週日</span></div>
 <div class="stats"><span class="muted">本月平均</span><strong id="avg">—</strong><span class="muted">mg/dL</span></div>
 <div class="stats"><span class="muted">最近一次</span><strong id="latest">—</strong><span class="muted">mg/dL</span></div>
+<div class="stats"><span class="muted">本月最高</span><strong id="monthMax">—</strong><span class="muted">mg/dL</span></div>
+<div class="stats"><span class="muted">本月最低</span><strong id="monthMin">—</strong><span class="muted">mg/dL</span></div>
+<div class="stats"><span class="muted">本月超過 126 比例</span><strong id="monthHighRatio">—</strong><span class="muted" id="monthHighCount">— 筆</span></div>
 </div>
 </section>
 <section class="panel">
-<h2>血糖趨勢</h2><p class="muted">最近 30 筆紀錄；圖表僅供觀察趨勢，不代表診斷。</p>
-<div class="chartLegend"><span><i class="legendDot"></i>126 mg/dL 以下（含）</span><span><i class="legendDot high"></i>高於 126 mg/dL</span></div>
+<h2>血糖趨勢</h2>
+<div class="chartRanges" aria-label="趨勢圖期間">
+<button type="button" id="range7" class="secondary" aria-pressed="false">7 天</button>
+<button type="button" id="range30" class="secondary" aria-pressed="true">30 天</button>
+<button type="button" id="range90" class="secondary" aria-pressed="false">90 天</button>
+<button type="button" id="rangeAll" class="secondary" aria-pressed="false">全部</button>
+</div>
+<p id="chartRangeInfo" class="muted" role="status">最近 30 天；圖表僅供觀察趨勢，不代表診斷。</p>
+<div class="chartLegend"><span><i class="legendDot"></i>126 mg/dL 以下（含）</span><span><i class="legendDot high"></i>高於 126 mg/dL</span><span><i class="legendReference"></i>126 mg/dL 參考線</span></div>
 <div class="chartWrap" id="chartWrap">
 <canvas id="chart" tabindex="0" aria-describedby="chartTooltip" aria-label="血糖趨勢圖；滑鼠移至資料點或手機點選資料點，亦可用左右方向鍵查看數值"></canvas>
 <div class="chartTooltip hidden" id="chartTooltip" role="tooltip"><div id="chartTooltipDate"></div><strong id="chartTooltipValue"></strong><div class="chartTooltipNote hidden" id="chartTooltipNote"></div></div>
@@ -234,8 +261,8 @@ async function auth(mode){
  if(mode==='signup'&&!result.data.session){setStatus('authStatus','註冊成功！請先至信箱完成驗證，再回來登入。','ok');return}
  if(result.data.user){$('password').value='';await onLogin(result.data.user);}
 }
-async function onLogin(user){currentUser=user;historyMonth=localMonthKey(new Date());historyPage=0;syncHistoryFilter();$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
-async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;hideChartTooltip();chartPoints=[];historyRequest++;historyViewRequest++;historyLoading=false;historyLoaded=false;records=[];historyPage=0;$('historyCount').textContent='';$('historyPages').classList.add('hidden');$('records').innerHTML='<tr><td colspan=4>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+async function onLogin(user){currentUser=user;chartRange=30;syncChartRange();historyMonth=localMonthKey(new Date());historyPage=0;syncHistoryFilter();$('authPanel').classList.add('hidden');$('app').classList.remove('hidden');$('measuredAt').value=localDateTime();await refresh()}
+async function logout(){if(saving)return;const {error}=await sb.auth.signOut({scope:'local'});if(error){setStatus('saveStatus','登出失敗：'+formatError(error),'err');return}resetRecordForm();$('password').value='';currentUser=null;hideChartTooltip();chartPoints=[];historyRequest++;historyViewRequest++;historyLoading=false;historyLoaded=false;records=[];historyPage=0;updateOverview();$('historyCount').textContent='';$('historyPages').classList.add('hidden');$('records').innerHTML='<tr><td colspan=4>尚無紀錄</td></tr>';$('app').classList.add('hidden');$('authPanel').classList.remove('hidden')}
 $('connectBtn').onclick=()=>connect(false);$('signInBtn').onclick=()=>auth('signin');$('signUpBtn').onclick=()=>auth('signup');$('logoutBtn').onclick=logout;
 // Tyson Bio LCD: match seven segments by darkness relative to the interior.
 const DIGITS=['1110111','0010010','1011101','1011011','0111010','1101011','1101111','1010010','1111111','1111011'];
@@ -512,6 +539,13 @@ async function saveRecord(){
  let committed=false;
  saving=true;updateSave();$('glucose').disabled=true;$('measuredAt').disabled=true;$('notes').disabled=true;$('confirmed').disabled=true;$('photo').disabled=true;$('clearBtn').disabled=true;$('logoutBtn').disabled=true;setStatus('saveStatus',original?'正在儲存修改…':'正在儲存…');
  try{
+  const duplicates=await checkDuplicate(owner,payload.measured_at,original?.id);
+  if(duplicates.length){
+   const first=duplicates[0];
+   if(!confirm('此測量時間已有紀錄：'+displayRecordTime(first.measured_at)+'，'+first.glucose_mg_dl+' mg/dL。\n可能為重複紀錄，是否仍要儲存？')){
+    setStatus('saveStatus','已取消儲存，原有資料未變更。','');return;
+   }
+  }
   // OCR inputs exist only in browser memory; cloud writes never contain a new photo.
   let result;
   if(original){
@@ -536,6 +570,46 @@ async function saveRecord(){
   if(!committed)setStatus('saveStatus','儲存失敗：'+formatError(e),'err');
  }
  finally{saving=false;updateSave();$('glucose').disabled=false;$('measuredAt').disabled=false;$('notes').disabled=false;$('confirmed').disabled=false;$('photo').disabled=false;$('clearBtn').disabled=false;$('logoutBtn').disabled=false;}
+}
+// Local calendar boundaries and duplicate detection (the minute displayed in the form).
+function startOfDay(value=new Date()){const d=new Date(value);d.setHours(0,0,0,0);return d}
+function addCalendarDays(value,count){const d=new Date(value);d.setDate(d.getDate()+count);return d}
+function localWeekBounds(now=new Date()){
+ const today=startOfDay(now),monday=addCalendarDays(today,-((today.getDay()+6)%7));
+ return {start:monday,end:addCalendarDays(monday,7)};
+}
+function monthBounds(now=new Date()){
+ return {start:new Date(now.getFullYear(),now.getMonth(),1),end:new Date(now.getFullYear(),now.getMonth()+1,1)};
+}
+function rowsBetween(rows,start,end){return rows.filter(r=>{const t=new Date(r.measured_at).getTime();return t>=+start&&t<+end})}
+function validReadingRows(rows){return rows.filter(r=>r.glucose_mg_dl!==null&&r.glucose_mg_dl!==''&&Number.isFinite(Number(r.glucose_mg_dl)))}
+function summarizeReadings(rows){
+ const a=validReadingRows(rows);let total=0,min=Infinity,max=-Infinity,high=0;
+ for(const r of a){const n=Number(r.glucose_mg_dl);total+=n;min=Math.min(min,n);max=Math.max(max,n);if(isHighGlucose(n))high++}
+ return {count:a.length,avg:a.length?(total/a.length).toFixed(1):'—',min:a.length?min:'—',max:a.length?max:'—',high,ratio:a.length?((high/a.length)*100).toFixed(1)+'%':'—'};
+}
+function updateOverview(now=new Date()){
+ const available=historyLoaded?records:[];
+ const w=localWeekBounds(now),m=monthBounds(now),d=startOfDay(now);
+ const week=summarizeReadings(rowsBetween(available,w.start,w.end));
+ const month=summarizeReadings(rowsBetween(available,m.start,m.end));
+ const today=rowsBetween(available,d,addCalendarDays(d,1)).length;
+ setGlucoseDisplay('weekAvg',week.avg);setGlucoseDisplay('avg',month.avg);
+ setGlucoseDisplay('monthMax',month.max);setGlucoseDisplay('monthMin',month.min);
+ setGlucoseDisplay('latest',available.length?available[0].glucose_mg_dl:'—');
+ $('monthHighRatio').textContent=month.ratio;$('monthHighCount').textContent=month.count?month.high+' / '+month.count+' 筆':'— 筆';
+ const status=$('todayStatus');status.classList.toggle('complete',historyLoaded&&today>0);
+ status.classList.toggle('pending',historyLoaded&&today===0);
+ status.textContent=historyLoading?'今日紀錄：讀取中…':!historyLoaded?'今日紀錄：尚未取得資料':today?'今日已完成紀錄 · '+today+' 筆':'今日尚未紀錄';
+}
+async function checkDuplicate(owner,measuredAt,excludeId){
+ const start=new Date(measuredAt);start.setSeconds(0,0);
+ const end=new Date(start.getTime()+60000);
+ let query=sb.from('glucose_records').select('id,measured_at,glucose_mg_dl').eq('user_id',owner).gte('measured_at',start.toISOString()).lt('measured_at',end.toISOString());
+ if(excludeId)query=query.neq('id',excludeId);
+ const {data,error}=await query.limit(1);
+ if(error)throw Error('無法檢查重複紀錄，請稍後再試：'+formatError(error));
+ return data||[];
 }
 function localMonthKey(value){
  const d=value instanceof Date?value:new Date(value);
@@ -563,7 +637,7 @@ function shiftHistoryMonth(offset){
 }
 async function refresh(){
  const request=++historyRequest,user=currentUser?.id;if(!user)return;
- historyViewRequest++;historyLoading=true;historyLoaded=false;$('historyCount').textContent='正在讀取歷史紀錄…';$('exportBtn').disabled=true;
+ historyViewRequest++;historyLoading=true;historyLoaded=false;updateOverview();$('historyCount').textContent='正在讀取歷史紀錄…';$('exportBtn').disabled=true;
  $('prevPageBtn').disabled=true;$('nextPageBtn').disabled=true;
  try{
   const collected=[];
@@ -583,14 +657,12 @@ async function refresh(){
   $('records').innerHTML='<tr><td colspan="4">讀取歷史紀錄失敗，請重新整理。</td></tr>';
   $('historyCount').textContent='讀取失敗：'+formatError(error);
   $('historyPages').classList.add('hidden');$('exportBtn').disabled=true;
-  setGlucoseDisplay('avg','—');setGlucoseDisplay('latest','—');drawChart();
+  updateOverview();drawChart();
  }
 }
 async function render(request,user){
  if(request!==historyRequest||currentUser?.id!==user)return;
- const month=new Date();const monthRows=records.filter(r=>{const d=new Date(r.measured_at);return d.getFullYear()===month.getFullYear()&&d.getMonth()===month.getMonth()});
- setGlucoseDisplay('avg',monthRows.length?(monthRows.reduce((s,r)=>s+Number(r.glucose_mg_dl),0)/monthRows.length).toFixed(1):'—');
- setGlucoseDisplay('latest',records.length?records[0].glucose_mg_dl:'—');drawChart();
+ updateOverview();drawChart();
  await renderHistory(request,user);
 }
 async function renderHistory(request,user){
@@ -614,19 +686,50 @@ async function renderHistory(request,user){
 window.deleteRecord=async id=>{if(saving||!currentUser)return;if(editingRecord?.id===id){alert('請先儲存或取消編輯此筆紀錄。');return}if(!confirm('確定刪除此筆紀錄？若舊版曾保存對應照片，也會一併刪除。'))return;const r=records.find(x=>x.id===id);if(!r)return;
  const {error}=await sb.from('glucose_records').delete().eq('id',id);if(error){alert('刪除失敗：'+error.message);return}
  if(r.photo_path)await sb.storage.from('glucose-photos').remove([r.photo_path]);await refresh()};
-let chartPoints=[],activeChartIndex=-1;
+let chartPoints=[],activeChartIndex=-1,chartRange=30;
+function chartRangeData(now=new Date()){
+ const today=startOfDay(now),end=addCalendarDays(today,1);
+ const start=chartRange==='all'?null:addCalendarDays(today,1-chartRange);
+ const source=historyLoaded?validReadingRows(records):[];
+ const rows=(start?rowsBetween(source,start,end):source).slice().sort((a,b)=>new Date(a.measured_at)-new Date(b.measured_at));
+ return {rows,start,end:start?end:null,today};
+}
+function syncChartRange(){
+ for(const [id,period] of [['range7',7],['range30',30],['range90',90],['rangeAll','all']])$(id).setAttribute('aria-pressed',String(chartRange===period));
+}
+function setChartRange(period){chartRange=period;syncChartRange();drawChart()}
+function chartDateLabel(value,year=false){return new Date(value).toLocaleDateString('zh-TW',{...(year?{year:'numeric'}:{}),month:'numeric',day:'numeric'})}
 function drawChart(){
  hideChartTooltip();chartPoints=[];
- const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;if(w<=0)return;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
- const arr=[...records].slice(0,30).reverse();if(!arr.length){ctx.fillStyle='#657993';ctx.font='14px sans-serif';ctx.fillText('新增紀錄後會顯示趨勢圖',12,30);return}
- const vals=arr.map(x=>x.glucose_mg_dl),min=Math.min(40,Math.floor(Math.min(...vals)/10)*10),max=Math.max(160,Math.ceil(Math.max(...vals)/10)*10),left=36,right=10,top=12,bottom=30;
- ctx.strokeStyle='#d7e3f2';ctx.fillStyle='#536b86';ctx.font='11px sans-serif';
- for(let i=0;i<=4;i++){const y=top+(h-top-bottom)*i/4,v=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(Math.round(v),3,y+4)}
- const x=i=>left+(w-left-right)*(arr.length===1?.5:i/(arr.length-1)),y=v=>top+(h-top-bottom)*(max-v)/(max-min||1);
- chartPoints=arr.map((record,i)=>({x:x(i),y:y(record.glucose_mg_dl),record}));
- ctx.strokeStyle='#2059a8';ctx.lineWidth=2;ctx.beginPath();arr.forEach((r,i)=>i?ctx.lineTo(x(i),y(r.glucose_mg_dl)):ctx.moveTo(x(i),y(r.glucose_mg_dl)));ctx.stroke();
- arr.forEach((r,i)=>{ctx.fillStyle=isHighGlucose(r.glucose_mg_dl)?'#bb1729':'#2059a8';ctx.beginPath();ctx.arc(x(i),y(r.glucose_mg_dl),isHighGlucose(r.glucose_mg_dl)?4.5:3.5,0,Math.PI*2);ctx.fill();if(isHighGlucose(r.glucose_mg_dl)&& (arr.length<=1||(w-left-right)/(arr.length-1)>=35)){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(String(r.glucose_mg_dl),Math.max(left+12,Math.min(w-right-12,x(i))),Math.max(11,y(r.glucose_mg_dl)-9));ctx.textAlign='left';ctx.font='11px sans-serif'}});
- ctx.fillStyle='#536b86';ctx.fillText(new Date(arr[0].measured_at).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'}),left,h-7);const last=new Date(arr[arr.length-1].measured_at);const label=last.toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'});ctx.fillText(label,Math.max(left,w-right-42),h-7);
+ const c=$('chart'),ctx=c.getContext('2d'),w=c.clientWidth,h=230,dpr=window.devicePixelRatio||1;
+ const period=chartRangeData(),arr=period.rows;
+ $('chartRangeInfo').textContent=(chartRange==='all'?'全部期間':'最近 '+chartRange+' 天（含今日）')+' · '+arr.length+' 筆；圖表僅供觀察趨勢，不代表診斷。';
+ if(w<=0)return;
+ c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ if(!arr.length){ctx.fillStyle='#657993';ctx.font='14px sans-serif';ctx.fillText('此期間尚無紀錄',12,30);return}
+ let low=40,high=160;
+ for(const r of arr){const v=Number(r.glucose_mg_dl);low=Math.min(low,Math.floor(v/10)*10);high=Math.max(high,Math.ceil(v/10)*10)}
+ const min=low,max=high,left=40,right=16,top=16,bottom=32;
+ const begin=period.start?+period.start:+new Date(arr[0].measured_at);
+ const finish=period.end?+period.end:+new Date(arr[arr.length-1].measured_at);
+ const x=t=>left+(w-left-right)*(finish===begin?.5:(+new Date(t)-begin)/(finish-begin));
+ const y=v=>top+(h-top-bottom)*(max-Number(v))/(max-min);
+ ctx.strokeStyle='#d7e3f2';ctx.fillStyle='#536b86';ctx.font='11px sans-serif';ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){const yy=top+(h-top-bottom)*i/4,v=max-(max-min)*i/4;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();ctx.fillText(Math.round(v),3,yy+4)}
+ // Reference line at the user's chosen display threshold, not a diagnostic rule.
+ ctx.strokeStyle='#bb1729';ctx.lineWidth=1.4;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(left,y(GLUCOSE_MARK_LIMIT));ctx.lineTo(w-right,y(GLUCOSE_MARK_LIMIT));ctx.stroke();ctx.setLineDash([]);
+ chartPoints=arr.map(record=>({x:x(record.measured_at),y:y(record.glucose_mg_dl),record}));
+ ctx.strokeStyle='#2059a8';ctx.lineWidth=2;ctx.beginPath();chartPoints.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+ chartPoints.forEach((p,i)=>{
+  const r=p.record,high=isHighGlucose(r.glucose_mg_dl);ctx.fillStyle=high?'#bb1729':'#2059a8';
+  ctx.beginPath();ctx.arc(p.x,p.y,high?4.5:3.5,0,Math.PI*2);ctx.fill();
+  const adjacent=Math.min(i>0?p.x-chartPoints[i-1].x:Infinity,i+1<chartPoints.length?chartPoints[i+1].x-p.x:Infinity);
+  if(high&&adjacent>=35&&p.y>=25){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(String(r.glucose_mg_dl),Math.max(left+12,Math.min(w-right-12,p.x)),p.y-9);ctx.textAlign='left';ctx.font='11px sans-serif'}
+ });
+ const firstDate=period.start||new Date(arr[0].measured_at),lastDate=period.start?period.today:new Date(arr[arr.length-1].measured_at);
+ const year=firstDate.getFullYear()!==lastDate.getFullYear();ctx.fillStyle='#536b86';
+ ctx.textAlign='left';ctx.fillText(chartDateLabel(firstDate,year),left,h-8);
+ if(+firstDate!==+lastDate){ctx.textAlign='right';ctx.fillText(chartDateLabel(lastDate,year),w-right,h-8);ctx.textAlign='left'}
 }
 function hideChartTooltip(){
  activeChartIndex=-1;
@@ -638,7 +741,7 @@ function showChartPoint(index){
  const point=chartPoints[index];if(!point){hideChartTooltip();return}
  activeChartIndex=index;
  const tip=$('chartTooltip'),wrap=$('chartWrap'),c=$('chart'),record=point.record;
- $('chartTooltipDate').textContent=new Date(record.measured_at).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+ $('chartTooltipDate').textContent=displayRecordTime(record.measured_at);
  $('chartTooltipValue').textContent=record.glucose_mg_dl+' mg/dL';markGlucose($('chartTooltipValue'),record.glucose_mg_dl);
  const note=String(record.notes||'').trim();
  $('chartTooltipNote').textContent=note;$('chartTooltipNote').classList.toggle('hidden',!note);
@@ -676,6 +779,12 @@ $('chart').addEventListener('keydown',e=>{
 $('chart').addEventListener('blur',hideChartTooltip);
 document.addEventListener('pointerdown',e=>{if(!$('chartWrap').contains(e.target))hideChartTooltip()});
 window.addEventListener('resize',drawChart);
+$('range7').onclick=()=>setChartRange(7);$('range30').onclick=()=>setChartRange(30);$('range90').onclick=()=>setChartRange(90);$('rangeAll').onclick=()=>setChartRange('all');
+syncChartRange();
+let lastCalendarDay=+startOfDay();
+function refreshCalendarStatus(){const day=+startOfDay();if(day!==lastCalendarDay){lastCalendarDay=day;if(currentUser&&historyLoaded){updateOverview();drawChart()}}}
+setInterval(refreshCalendarStatus,60000);
+window.addEventListener('focus',refreshCalendarStatus);
 $('refreshBtn').onclick=refresh;
 $('historyMonth').addEventListener('change',()=>setHistoryMonth($('historyMonth').value));
 $('prevMonthBtn').onclick=()=>shiftHistoryMonth(-1);
