@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "每日飯前血糖紀錄",
+  "short_name": "血糖紀錄",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f6fc",
+  "theme_color": "#2059a8",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ],
+  "share_target": {
+    "action": "./index.html?share=receive",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{"name":"photos","accept":["image/*",".jpg",".jpeg",".png",".webp",".heic",".heif"]}]
+    }
+  }
+}
